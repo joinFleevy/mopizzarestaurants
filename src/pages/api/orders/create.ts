@@ -38,7 +38,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   } catch {
     return new Response(JSON.stringify({ error: 'Requête JSON invalide.' }), {
       status: 400,
-      headers: { 'Content-Type': 'application/json' }
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
     });
   }
 
@@ -56,7 +56,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         error: 'Agence sélectionnée invalide.',
         code: 'INVALID_BRANCH'
       }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } }
+      { status: 400, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
     );
   }
   const clubOptIn = body.clubOptIn !== false;
@@ -67,7 +67,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         error: 'Veuillez entrer votre nom complet (2 à 60 caractères).',
         code: 'INVALID_NAME'
       }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } }
+      { status: 400, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
     );
   }
 
@@ -78,7 +78,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         error: 'Numéro algérien invalide (ex : 05XX XX XX XX, 06XX..., 07XX...).',
         code: 'INVALID_PHONE'
       }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } }
+      { status: 400, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
     );
   }
 
@@ -88,7 +88,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         error: 'Veuillez saisir votre quartier ou adresse courte (3 à 140 caractères).',
         code: 'INVALID_ADDRESS'
       }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } }
+      { status: 400, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
     );
   }
 
@@ -117,13 +117,13 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         customerAddress: order.customer_address,
         createdAt: order.created_at
       }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
+      { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
     );
   } catch (err) {
     if (err instanceof SupabaseAdminError) {
       return new Response(
         JSON.stringify({ error: err.message, code: err.code }),
-        { status: err.status, headers: { 'Content-Type': 'application/json' } }
+        { status: err.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
       );
     }
     return new Response(
@@ -131,7 +131,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         error: err instanceof Error ? err.message : 'Impossible d’enregistrer la commande.',
         code: 'ORDER_CREATE_ERROR'
       }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
+      { status: 500, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
     );
   }
 };

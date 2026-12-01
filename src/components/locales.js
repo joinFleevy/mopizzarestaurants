@@ -9,21 +9,12 @@ export const locales = {
       carte: "Full Menu",
       branches: "Branches",
       hoursShort: "Open · 11:30 — 01:00",
+      hoursClosedShort: "Closed · Opens 11:30",
       orderCta: "Order",
       openMenu: "Open navigation menu",
       closeMenu: "Close navigation menu",
       badge: "5 BRANCHES • DZ",
       subtitle: "MORAD OUDIA'S OFFICIAL SPOT"
-    },
-    about: {
-      title: "The Creator",
-      text: "Mourad Oudia isn't just an Algerian YouTube legend—he's a visionary who brought his signature humor, energy, and uncompromised quality into the culinary world. From breaking the internet with his iconic sketches and podcasts to creating the ultimate dining experience, MO PIZZA is built on the same 100% fresh, 100% real hype that made him a star."
-    },
-    reviews: {
-      title: "What The Streets Say",
-      subtitle: "100% real reviews from our fans across Algiers, Oran, Batna, and Mostaganem.",
-      proofPill: "Verified diners • Algiers · Oran · Batna · Mostaganem",
-      verified: "VERIFIED DINER • DZ"
     },
     menu: {
       title: "Our Menu",
@@ -178,22 +169,6 @@ export const locales = {
     },
     marquee: "✦ NOW OPEN IN 5 LOCATIONS ✦ THE HYPE IS REAL ✦ 100% FRESH ✦ NOW OPEN IN 5 LOCATIONS ✦ THE HYPE IS REAL ✦ 100% FRESH",
     marqueeAccent: "✦ 100% BENNA ✦",
-    gallery: {
-      eyebrow: "THE CRAFT",
-      title: "The Official Restaurant",
-      subtitle: "48-hour fermented fresh dough, secret house sauces, and rich melted cheeses.",
-      ctaPrompt: "Craving a hot slice?",
-      ctaButton: "Call to Order Now",
-      badges: {
-        ambiance: "100% MO VIBE",
-        crust: "AIRY WOOD-FIRED CRUST",
-        cheese: "MELTED CHEESE",
-        feast: "48H FERMENTED DOUGH",
-        woodfired: "WOOD-FIRED BAKE",
-        chef: "MORAD'S RECIPES",
-        branches: "5 BRANCHES IN ALGERIA"
-      }
-    },
     locations: {
       title: "Where to find us",
       subtitle: "Dine in, take away, or call your nearest MO PIZZA branch directly.",
@@ -230,13 +205,6 @@ export const locales = {
       citiesBar: ["ORAN", "BATNA", "ALGIERS (KOUBA & SIDI YAHIA)", "MOSTAGANEM"],
       copyright: "MO PIZZA • MORAD OUDIA'S OFFICIAL RESTAURANT • 100% بنة و 100% ضحك"
     },
-    reviewsList: [
-      { author: "Rania Chergui", rating: 5, text: "Honestly, one of the best pizzas I've tasted in Algiers. Top quality, reasonable prices, generous and authentic cheese. The dough is incredible, light and super tasty. Highly recommended!" },
-      { author: "Hania Goumidi", rating: 5, text: "Loved the welcome, the Oran-style pizza was delicious, and a perfect panozzo. The kids were very happy. The atmosphere is really great." },
-      { author: "Rym ASMR", rating: 5, text: "I highly recommend this pizza, delicious with a light dough and a generous, creamy topping. The team is super smiley and fast during the week." },
-      { author: "Zahouani Mohamed", rating: 5, text: "Clean place with a very pleasant staff. The pizza was excellent, exactly as it should be. A very nice discovery, I will definitely come back." },
-      { author: "Zahra Debiche", rating: 4, text: "Best quality, best pizza in Oran for me. The taste is exceptional, however the wait can be a bit long during peak hours. Better to order in advance." }
-    ],
     chat: {
       launcher: "AI Assistant",
       nudgeTitles: ["Are you hungry?", "Not sure what to pick?"],
@@ -438,21 +406,12 @@ export const locales = {
       carte: "البطاقة الكاملة",
       branches: "الفروع",
       hoursShort: "مفتوح · 11:30 — 01:00",
+      hoursClosedShort: "مغلق · يفتح 11:30",
       orderCta: "اطلب",
       openMenu: "فتح القائمة",
       closeMenu: "إغلاق القائمة",
       badge: "5 فروع • الجزائر",
       subtitle: "المطعم الرسمي لمراد أودية"
-    },
-    about: {
-      title: "المؤسس",
-      text: "مراد أودية ليس مجرد أسطورة على يوتيوب في الجزائر، بل هو صاحب رؤية نقل طاقته وروحه المرحة وجودته التي لا تقبل المساومة إلى عالم الطبخ. من الفيديوهات التي حققت نجاحاً كبيراً إلى تقديم تجربة طعام استثنائية، تم بناء MO PIZZA بنفس الحماس والمكونات الطازجة التي جعلت منه نجماً."
-    },
-    reviews: {
-      title: "آراء زبائننا",
-      subtitle: "أصدق الآراء من عشاق مو بيتزا في العاصمة، وهران، باتنة ومستغانم.",
-      proofPill: "تقييمات حقيقية • العاصمة · وهران · باتنة · مستغانم",
-      verified: "زبون موثق • الجزائر"
     },
     menu: {
       title: "قائمتنا",
@@ -607,22 +566,6 @@ export const locales = {
     },
     marquee: "✦ متواجدون الآن في 5 فروع ✦ حماس حقيقي ✦ 100% فريش ✦ متواجدون الآن في 5 فروع ✦ حماس حقيقي ✦ 100% فريش",
     marqueeAccent: "✦ 100% بنة ✦",
-    gallery: {
-      eyebrow: "سر النكهة والجودة",
-      title: "المطعم الرسمي",
-      subtitle: "عجين طازج يتخمر 48 ساعة، صلصات سرية خاصة بمراد، وأجبان غنية تذوب في كل قضمة.",
-      ctaPrompt: "فتحت لك الشهية؟",
-      ctaButton: "اتصل للطلب الآن",
-      badges: {
-        ambiance: "أجواء مو بيتزا",
-        crust: "عجين خفيف ومقرمش",
-        cheese: "جبن غني وذائب",
-        feast: "تخمير 48 ساعة",
-        woodfired: "مخبوزة على الحطب",
-        chef: "وصفات مراد",
-        branches: "5 فروع في الجزائر"
-      }
-    },
     locations: {
       title: "فروعنا",
       subtitle: "تفضل بزيارة أقرب فرع لمطعم مو بيتزا في وهران، باتنة، العاصمة، ومستغانم!",
@@ -659,13 +602,6 @@ export const locales = {
       citiesBar: ["وهران", "باتنة", "العاصمة (القبة وسيدي يحيى)", "مستغانم"],
       copyright: "MO PIZZA • المطعم الرسمي لمراد أودية • 100% بنة و 100% ضحك"
     },
-    reviewsList: [
-      { author: "Rania Chergui", rating: 5, text: "بصراحة، من أطيب البيتزات التي تذوقتها في العاصمة. جودة ممتازة، أسعار معقولة، وجبن أصلي وسخي. العجينة رائعة، خفيفة ولذيذة جداً. أنصح بها بشدة!" },
-      { author: "Hania Goumidi", rating: 5, text: "أعجبني الاستقبال كثيراً، بيتزا وهرانية لذيذة، وبانوزو مثالي لا غبار عليه. الأطفال كانوا سعداء جداً. الأجواء رائعة حقاً." },
-      { author: "Rym ASMR", rating: 5, text: "أنصح بشدة بهذه البيتزا، شهية بعجينة خفيفة وحشوة سخية وكريمية. الفريق بشوش جداً وسريع في الخدمة خلال أيام الأسبوع." },
-      { author: "Zahouani Mohamed", rating: 5, text: "مكان نظيف وطاقم عمل لطيف للغاية. البيتزا كانت ممتازة كما ينبغي أن تكون. اكتشاف جميل جداً، وسأعود بالتأكيد." },
-      { author: "Zahra Debiche", rating: 4, text: "أفضل جودة وأفضل بيتزا في وهران بالنسبة لي. المذاق استثنائي، لكن الانتظار قد يطول قليلاً في ساعات الذروة. من الأفضل الطلب مسبقاً." }
-    ],
     chat: {
       launcher: "مساعد MO",
       nudgeTitles: ["راك جيعان؟", "حاير واش تطلب؟"],
@@ -867,21 +803,12 @@ export const locales = {
       carte: "La Carte",
       branches: "Agences",
       hoursShort: "Ouvert · 11h30 — 01h",
+      hoursClosedShort: "Fermé · Ouvre à 11h30",
       orderCta: "Commander",
       openMenu: "Ouvrir le menu",
       closeMenu: "Fermer le menu",
       badge: "5 RESTOS • DZ",
       subtitle: "LE RESTO DE MORAD OUDIA"
-    },
-    about: {
-      title: "Le Créateur",
-      text: "Mourad Oudia n'est pas seulement une légende algérienne de YouTube—c'est un visionnaire qui a apporté son humour, son énergie et sa qualité sans compromis dans le monde culinaire. Des sketchs qui ont cassé l'internet jusqu'à la création d'une expérience culinaire incontournable, MO PIZZA est construite sur la même hype 100% fraîche et 100% réelle."
-    },
-    reviews: {
-      title: "Ce Que Dit La Rue",
-      subtitle: "Des avis 100% réels de nos clients à Alger, Oran, Batna et Mostaganem.",
-      proofPill: "Avis vérifiés • Alger · Oran · Batna · Mostaganem",
-      verified: "CLIENT VÉRIFIÉ • DZ"
     },
     menu: {
       title: "Notre Menu",
@@ -1036,22 +963,6 @@ export const locales = {
     },
     marquee: "✦ DÉSORMAIS DANS 5 LIEUX ✦ LA HYPE EST RÉELLE ✦ 100% FRAIS ✦ DÉSORMAIS DANS 5 LIEUX ✦ LA HYPE EST RÉELLE ✦ 100% FRAIS",
     marqueeAccent: "✦ 100% BENNA ✦",
-    gallery: {
-      eyebrow: "LE SAVOIR-FAIRE",
-      title: "Le Restaurant Officiel",
-      subtitle: "Pâte fraîche fermentée 48h, sauces secrètes et fromages fondants de Méditerranée.",
-      ctaPrompt: "Ça vous ouvre l'appétit ?",
-      ctaButton: "Commander par téléphone",
-      badges: {
-        ambiance: "100% AMBIANCE MO",
-        crust: "CROÛTE AÉRIENNE",
-        cheese: "FROMAGE FONDANT",
-        feast: "PÂTE FERMENTÉE 48H",
-        woodfired: "FEU DE BOIS",
-        chef: "RECETTES MORAD",
-        branches: "5 RESTOS EN ALGÉRIE"
-      }
-    },
     locations: {
       title: "Où nous trouver",
       subtitle: "Dégustez sur place, emportez ou appelez directement votre agence la plus proche.",
@@ -1088,13 +999,6 @@ export const locales = {
       citiesBar: ["ORAN", "BATNA", "ALGER (KOUBA & SIDI YAHIA)", "MOSTAGANEM"],
       copyright: "MO PIZZA • LE RESTAURANT OFFICIEL DE MORAD OUDIA • 100% بنة و 100% ضحك"
     },
-    reviewsList: [
-      { author: "Rania Chergui", rating: 5, text: "Franchement, une des meilleures pizzas que j’ai goûtées à Alger. Qualité au top, prix raisonnable, fromage original et généreux. La pâte est incroyable, légère et super bonne. Je recommande fortement !" },
-      { author: "Hania Goumidi", rating: 5, text: "J'ai adoré l'accueil, pizza oranaise délicieuse, un panozzo parfait rien à dire. Les enfants étaient très contents. L'ambiance est vraiment au top." },
-      { author: "Rym ASMR", rating: 5, text: "Je recommande vivement cette pizza, délicieuse avec une pâte légère et une garniture généreuse et crémeuse. L'équipe est super souriante et rapide en semaine." },
-      { author: "Zahouani Mohamed", rating: 5, text: "Endroit propre avec un personnel très agréable. La pizza était excellente, comme il se doit. Une très belle découverte, je reviendrai sûrement." },
-      { author: "Zahra Debiche", rating: 4, text: "Meilleure qualité, meilleure pizza à Oran pour moi. Le goût est exceptionnel, par contre l'attente peut être un peu longue aux heures de pointe. Mieux vaut commander à l'avance." }
-    ],
     chat: {
       launcher: "Assistant IA",
       nudgeTitles: ["T'as faim ?", "Tu hésites quoi prendre ?"],

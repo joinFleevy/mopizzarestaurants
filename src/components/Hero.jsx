@@ -4,6 +4,9 @@ import { LangContext } from './App.jsx';
 import { locales } from './locales.js';
 import { trackEvent } from '../utils/analytics.js';
 
+const EMPTY_PIXEL =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
 export const Hero = ({ onOpenOrder }) => {
   const lang = useContext(LangContext);
   const t = locales[lang]?.hero || locales.fr.hero;
@@ -29,15 +32,18 @@ export const Hero = ({ onOpenOrder }) => {
     >
       {/* Desktop Full-Bleed Studio Background Image + Directional Cream Mask */}
       <div className="hidden md:block absolute inset-0 pointer-events-none">
-        <img
-          src="/images/hero-editorial.webp"
-          alt="MO PIZZA — Wood-fired artisan pizza on custom parchment"
-          width="1440"
-          height="810"
-          loading="eager"
-          fetchPriority="high"
-          className={`w-full h-full object-cover object-center ${isRtl ? '-scale-x-100' : ''}`}
-        />
+        <picture>
+          <source media="(min-width: 768px)" srcSet="/images/hero-editorial.webp" type="image/webp" />
+          <img
+            src={EMPTY_PIXEL}
+            alt="MO PIZZA — Wood-fired artisan pizza on custom parchment"
+            width="1440"
+            height="810"
+            loading="eager"
+            fetchPriority="high"
+            className={`w-full h-full object-cover object-center ${isRtl ? '-scale-x-100' : ''}`}
+          />
+        </picture>
         <div
           className="absolute inset-0"
           style={{
@@ -112,14 +118,18 @@ export const Hero = ({ onOpenOrder }) => {
 
         {/* Mobile Studio Food Image */}
         <div className="md:hidden relative mt-7 rounded-2xl overflow-hidden border border-[#171411]/10 bg-[#FBFAF7]">
-          <img
-            src="/images/hero-editorial.webp"
-            alt="MO PIZZA — Wood-fired artisan pizza"
-            width="720"
-            height="405"
-            loading="eager"
-            className="w-full h-[220px] sm:h-[290px] object-cover object-right"
-          />
+          <picture>
+            <source media="(max-width: 767px)" srcSet="/images/hero-editorial-mobile.webp" type="image/webp" />
+            <img
+              src={EMPTY_PIXEL}
+              alt="MO PIZZA — Wood-fired artisan pizza"
+              width="720"
+              height="405"
+              loading="eager"
+              fetchPriority="high"
+              className="w-full h-[220px] sm:h-[290px] object-cover object-right"
+            />
+          </picture>
           <button
             type="button"
             data-hero-video-pill="true"

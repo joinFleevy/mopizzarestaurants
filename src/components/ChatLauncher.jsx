@@ -135,15 +135,14 @@ export const ChatLauncher = ({
       {!isOpen && !hideLauncher && (
         <div
           dir={isRtl ? 'rtl' : 'ltr'}
-          className="fixed bottom-[82px] end-3.5 md:bottom-7 md:end-6 z-[95] flex flex-col items-end"
+          className="fixed bottom-[82px] start-3.5 items-start md:bottom-7 md:start-auto md:end-6 md:items-end z-[95] flex flex-col"
         >
           {nudgeVisible && totalItems === 0 && (
             <div
               data-chat-nudge="true"
               role="status"
               aria-live="polite"
-              style={{ transformOrigin: isRtl ? 'bottom left' : 'bottom right' }}
-              className="mo-nudge-pop relative mb-3 w-[min(268px,calc(100vw-2rem))] rounded-2xl bg-white text-[#171411] border border-[#171411]/12 shadow-[0_18px_48px_rgba(23,20,17,0.18)] p-3.5 pe-10"
+              className="mo-nudge-pop origin-bottom relative mb-3 w-[min(268px,calc(100vw-2rem))] rounded-2xl bg-white text-[#171411] border border-[#171411]/12 shadow-[0_18px_48px_rgba(23,20,17,0.18)] p-3.5 pe-10"
             >
               <button
                 type="button"
@@ -172,9 +171,7 @@ export const ChatLauncher = ({
 
               <span
                 aria-hidden="true"
-                className={`pointer-events-none absolute -bottom-1.5 end-5 w-3 h-3 rotate-45 bg-white border-b border-[#171411]/12 ${
-                  isRtl ? 'border-l' : 'border-r'
-                }`}
+                className="pointer-events-none absolute -bottom-1.5 start-5 md:start-auto md:end-5 w-3 h-3 rotate-45 bg-white border-b border-r border-[#171411]/12"
               />
             </div>
           )}

@@ -92,14 +92,21 @@ export const Header = ({ lang, setLang, onOpenOrder }) => {
         {/* Right Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           {/* Open Status & Hours (wide desktop) */}
-          <span className="hidden xl:inline-flex items-center gap-1.5 text-[13px] font-medium text-[#625B51] pe-2 whitespace-nowrap">
+          <span
+            data-header-status={isBranchOpen ? 'open' : 'closed'}
+            className="hidden xl:inline-flex items-center gap-1.5 text-[13px] font-medium text-[#625B51] pe-2 whitespace-nowrap"
+          >
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
                 isBranchOpen ? 'bg-emerald-600' : 'bg-rose-500'
               }`}
               aria-hidden="true"
             />
-            <span>{navT.hoursShort || 'Ouvert · 11h30 — 01h'}</span>
+            <span>
+              {isBranchOpen
+                ? navT.hoursShort || 'Ouvert · 11h30 — 01h'
+                : navT.hoursClosedShort || 'Fermé · Ouvre à 11h30'}
+            </span>
           </span>
 
           {/* Primary Header Order CTA */}

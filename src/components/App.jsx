@@ -1,5 +1,5 @@
 // Designed with love by Webos Mebos team
-import React, { useState, useEffect, createContext } from 'react';
+import React, { useState, useEffect, createContext, Suspense, lazy } from 'react';
 import { locales } from './locales.js';
 import branchesInfo from '../data/branches_info.json';
 import { initAnalytics } from '../utils/analytics.js';
@@ -16,8 +16,11 @@ import { Locations } from './Locations.jsx';
 import { Footer } from './Footer.jsx';
 import { MobileActionBar } from './MobileActionBar.jsx';
 import { FloatingOrderTray } from './FloatingOrderTray.jsx';
-import { OrderModal } from './OrderModal.jsx';
 import { ChatLauncher } from './ChatLauncher.jsx';
+
+const OrderModal = lazy(() =>
+  import('./OrderModal.jsx').then((m) => ({ default: m.OrderModal }))
+);
 
 export const LangContext = createContext('fr');
 
@@ -98,6 +101,13 @@ function MainApp() {
   };
 
   const isAnyModalOpen = isModalOpen || isCartModalOpen;
+  const [hasOpenedOrderModal, setHasOpenedOrderModal] = useState(false);
+
+  useEffect(() => {
+    if (isAnyModalOpen) {
+      setHasOpenedOrderModal(true);
+    }
+  }, [isAnyModalOpen]);
 
   return (
     <LangContext.Provider value={lang}>
@@ -131,17 +141,30 @@ function MainApp() {
         <MobileActionBar onOpenOrder={() => handleOpenOrder(null)} t={t} isRtl={isRtl} lang={lang} />
 
         {/* 2-Click Order & Call Modal */}
-        <OrderModal
-          isOpen={isAnyModalOpen}
-          onClose={handleCloseOrder}
-          selectedItem={selectedOrderItem}
-          onPromoteToCart={() => setSelectedOrderItem(null)}
-          preferredBranchId={preferredBranchId}
-          onSelectBranch={handleSelectBranch}
-          t={t}
-          isRtl={isRtl}
-          lang={lang}
-        />
+        {hasOpenedOrderModal && (
+          <Suspense
+            fallback={
+              isAnyModalOpen ? (
+                <div
+                  className="fixed inset-0 z-[120] bg-[#15110D]/60 backdrop-blur-xs"
+                  aria-busy="true"
+                />
+              ) : null
+            }
+          >
+            <OrderModal
+              isOpen={isAnyModalOpen}
+              onClose={handleCloseOrder}
+              selectedItem={selectedOrderItem}
+              onPromoteToCart={() => setSelectedOrderItem(null)}
+              preferredBranchId={preferredBranchId}
+              onSelectBranch={handleSelectBranch}
+              t={t}
+              isRtl={isRtl}
+              lang={lang}
+            />
+          </Suspense>
+        )}
       </div>
     </LangContext.Provider>
   );
