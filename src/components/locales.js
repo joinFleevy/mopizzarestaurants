@@ -340,7 +340,31 @@ export const locales = {
         earn: "In-Store Purchase",
         redeem: "Reward Redeemed",
         adjust: "Adjustment"
-      }
+      },
+      activeBadge: "Pass active",
+      rewardReadyBadge: "Free pizza ready!",
+      howToTitle: "How to use your pass",
+      steps: [
+        {
+          title: "Save your pass",
+          desc: "Add it to Google Wallet or download the QR image to your phone gallery."
+        },
+        {
+          title: "Earn 1 pt per 1 DA",
+          desc: "Show this QR at the counter, or order online with your same phone number."
+        },
+        {
+          title: "Claim your free pizza",
+          desc: "Reach 8,000 pts (Classic) or 14,000 pts (VIP) and show your QR in store."
+        }
+      ],
+      orderEarnCta: "Order & earn points",
+      downloadQrBtn: "Save QR image",
+      downloadedQr: "QR saved!",
+      copyCodeBtn: "Copy ID",
+      copiedCode: "Copied!",
+      scanAtCounter: "Scan at counter",
+      activePassHint: "Show this QR in store — or order online with your phone number."
     },
     orderFlow: {
       sectionTitle: "Delivery Details",
@@ -725,7 +749,31 @@ export const locales = {
         earn: "شراء في المطعم",
         redeem: "استبدال هدية",
         adjust: "تعديل"
-      }
+      },
+      activeBadge: "البطاقة مفعّلة",
+      rewardReadyBadge: "بيتزا مجانية جاهزة!",
+      howToTitle: "كيف تستخدم بطاقتك",
+      steps: [
+        {
+          title: "احفظ بطاقتك",
+          desc: "أضفها إلى Google Wallet أو حمّل صورة رمز QR لتبقى في هاتفك دائماً."
+        },
+        {
+          title: "اربح نقطة لكل 1 دج",
+          desc: "أظهر رمز QR عند الكاشير، أو اطلب أونلاين بنفس رقم هاتفك وتُضاف النقاط تلقائياً."
+        },
+        {
+          title: "استلم بيتزا مجانية",
+          desc: "عند 8,000 نقطة (كلاسيك) أو 14,000 نقطة (VIP)، أظهر الرمز في أي فرع."
+        }
+      ],
+      orderEarnCta: "اطلب الآن واجمع النقاط",
+      downloadQrBtn: "حفظ صورة QR",
+      downloadedQr: "تم الحفظ!",
+      copyCodeBtn: "نسخ الرمز",
+      copiedCode: "تم النسخ!",
+      scanAtCounter: "امسح عند الكاشير",
+      activePassHint: "أظهر هذا الرمز في المطعم — أو اطلب أونلاين بنفس رقم هاتفك."
     },
     orderFlow: {
       sectionTitle: "معلومات التوصيل",
@@ -1110,7 +1158,31 @@ export const locales = {
         earn: "Achat en agence",
         redeem: "Récompense offerte",
         adjust: "Ajustement"
-      }
+      },
+      activeBadge: "Carte active",
+      rewardReadyBadge: "Pizza offerte prête !",
+      howToTitle: "Comment utiliser votre carte",
+      steps: [
+        {
+          title: "Gardez votre carte",
+          desc: "Ajoutez-la à Google Wallet ou téléchargez l'image QR dans votre galerie."
+        },
+        {
+          title: "Gagnez 1 pt par 1 DA",
+          desc: "Présentez ce QR en caisse, ou commandez en ligne avec ce même numéro."
+        },
+        {
+          title: "Profitez d'une pizza offerte",
+          desc: "Dès 8 000 pts (Classique) ou 14 000 pts (VIP), présentez votre QR en agence."
+        }
+      ],
+      orderEarnCta: "Commander et cumuler des points",
+      downloadQrBtn: "Télécharger le QR",
+      downloadedQr: "QR enregistré !",
+      copyCodeBtn: "Copier",
+      copiedCode: "Copié !",
+      scanAtCounter: "Scanner en caisse",
+      activePassHint: "Présentez ce QR en agence — ou commandez en ligne avec votre numéro."
     },
     orderFlow: {
       sectionTitle: "Coordonnées de livraison",

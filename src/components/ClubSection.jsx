@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useRef } from 'react';
 import {
   QrCode,
   Gift,
@@ -16,11 +16,15 @@ import {
   UserPlus,
   Search,
   Plus,
-  Minus
+  Minus,
+  Download,
+  Copy,
+  ShoppingBag
 } from 'lucide-react';
 import { LangContext } from './App.jsx';
 import { locales } from './locales.js';
 import branchesInfo from '../data/branches_info.json';
+import { copyTextToClipboard } from '../utils/clipboard.js';
 import { trackEvent } from '../utils/analytics.js';
 import { LOYALTY_CONFIG } from '../lib/loyaltyConfig';
 
@@ -53,9 +57,21 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isAppleModalOpen, setIsAppleModalOpen] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [downloadedQr, setDownloadedQr] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [alreadyEnrolledNotice, setAlreadyEnrolledNotice] = useState(false);
   const [schemaPending, setSchemaPending] = useState(false);
+
+  const copyTimeoutRef = useRef(null);
+  const downloadTimeoutRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      clearTimeout(copyTimeoutRef.current);
+      clearTimeout(downloadTimeoutRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (preferredBranchId && branchesInfo.some((b) => b.id === preferredBranchId)) {
@@ -221,6 +237,8 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
     setGoogleWalletUrl(null);
     setQrDataUrl('');
     setIsHistoryOpen(false);
+    setCopiedCode(false);
+    setDownloadedQr(false);
     setIsFormOpen(true);
     setErrorMsg('');
     try {
@@ -228,6 +246,111 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
     } catch {
       // Ignore storage error
     }
+  };
+
+  const handleCopyMemberCode = async () => {
+    if (!member?.member_code) return;
+    const ok = await copyTextToClipboard(member.member_code);
+    if (!ok) return;
+    clearTimeout(copyTimeoutRef.current);
+    setCopiedCode(true);
+    copyTimeoutRef.current = setTimeout(() => setCopiedCode(false), 2000);
+    trackEvent('club_copy_code', { code: member.member_code });
+  };
+
+  const handleDownloadPass = () => {
+    if (!member?.member_code || !qrDataUrl) return;
+    const filename = `MO-CLUB-${member.member_code}.png`;
+
+    const triggerDownload = (href) => {
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      clearTimeout(downloadTimeoutRef.current);
+      setDownloadedQr(true);
+      downloadTimeoutRef.current = setTimeout(() => setDownloadedQr(false), 2500);
+      trackEvent('club_download_qr', { code: member.member_code });
+    };
+
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 900;
+        canvas.height = 520;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          triggerDownload(qrDataUrl);
+          return;
+        }
+
+        // Card ground
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, 900, 520);
+
+        // Dark Espresso Header Bar
+        ctx.fillStyle = '#15110D';
+        ctx.fillRect(0, 0, 900, 108);
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '900 34px Archivo, Inter, system-ui, sans-serif';
+        ctx.fillText('MO CLUB', 44, 65);
+
+        ctx.fillStyle = '#F4BC2E';
+        ctx.textAlign = 'right';
+        ctx.font = '700 28px monospace';
+        ctx.fillText(`${displayPoints.toLocaleString(numLocale)} PTS`, 856, 65);
+
+        // Left Identity Text
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#625B51';
+        ctx.font = '700 18px monospace';
+        ctx.fillText(clubT.cardProgram || 'OFFICIAL LOYALTY PASS', 44, 172);
+
+        ctx.fillStyle = '#171411';
+        ctx.font = '900 44px Archivo, Cairo, system-ui, sans-serif';
+        ctx.fillText(String(member.full_name || '').slice(0, 24), 44, 236);
+
+        ctx.fillStyle = '#B8440A';
+        ctx.font = '700 26px monospace';
+        ctx.fillText(member.member_code, 44, 290);
+
+        ctx.fillStyle = '#625B51';
+        ctx.font = '600 17px monospace';
+        ctx.fillText('1 DA = 1 PT  •  ORAN · ALGER · BATNA · MOSTAGANEM', 44, 462);
+
+        // Right Framed QR Code
+        ctx.fillStyle = '#FBFAF7';
+        ctx.strokeStyle = 'rgba(23, 20, 17, 0.14)';
+        ctx.lineWidth = 2;
+        ctx.fillRect(584, 152, 272, 272);
+        ctx.strokeRect(584, 152, 272, 272);
+        ctx.drawImage(img, 606, 174, 228, 228);
+
+        triggerDownload(canvas.toDataURL('image/png'));
+      } catch {
+        triggerDownload(qrDataUrl);
+      }
+    };
+    img.onerror = () => triggerDownload(qrDataUrl);
+    img.src = qrDataUrl;
+  };
+
+  const handleOrderAndEarn = () => {
+    trackEvent('club_order_earn_click', { code: member?.member_code });
+    (document.getElementById('carte') || document.getElementById('menu'))?.scrollIntoView({
+      behavior: 'smooth'
+    });
+  };
+
+  const formatTxTitle = (tx) => {
+    if (tx?.tx_type === 'welcome') {
+      return clubT.txTypes?.welcome || tx.note || 'Bonus de bienvenue';
+    }
+    return tx?.note || clubT.txTypes?.[tx?.tx_type] || tx?.tx_type;
   };
 
   const getBranchLabel = (id) => {
@@ -507,82 +630,155 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
               </div>
             </div>
           ) : (
-            /* Active Member Management Card */
-            <div className="bg-white text-[#171411] rounded-2xl border border-[#171411]/12 p-5 sm:p-6 shadow-[0_24px_60px_rgba(80,25,5,0.28)] space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#171411]/10">
-                <div>
-                  <span className="font-mono text-[13px] font-semibold uppercase text-[#625B51] block">
-                    {clubT.memberIdLabel}: <strong dir="ltr">{member.member_code}</strong>
+            /* Guided Active Member Pass & Next Steps */
+            <div className="bg-white text-[#171411] rounded-2xl border border-[#171411]/12 p-5 sm:p-6 shadow-[0_24px_60px_rgba(80,25,5,0.28)] space-y-5">
+              {/* Top Status + Identity Header */}
+              <div className="space-y-2 pb-4 border-b border-[#171411]/10">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-xs font-bold uppercase tracking-wider">
+                  <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" aria-hidden="true" />
+                  <span>
+                    {classicRemaining === 0
+                      ? clubT.rewardReadyBadge || clubT.unlockedLabel
+                      : clubT.activeBadge || 'Pass active'}
                   </span>
-                  <h2
-                    className="text-2xl sm:text-3xl font-black uppercase text-[#171411] leading-tight mt-0.5"
-                    style={{ fontFamily: 'var(--font-display)' }}
-                  >
-                    {member.full_name}
-                  </h2>
-                </div>
+                </span>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => fetchMemberByQuery(member.member_code, true)}
-                    disabled={isRefreshing}
-                    className="min-h-[44px] px-3 py-2 rounded-[4px] bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-[13px] font-bold uppercase flex items-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <RefreshCw
-                      className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
-                      aria-hidden="true"
-                    />
-                    <span>{clubT.refreshBtn}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleSwitchMember}
-                    className="min-h-[44px] px-3 py-2 rounded-[4px] bg-[#F1EEE7] hover:bg-[#171411] hover:text-white text-[#171411] font-sans text-[13px] font-bold uppercase cursor-pointer transition-colors"
-                  >
-                    {clubT.switchAccount}
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {googleWalletUrl ? (
-                  <a
-                    href={googleWalletUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-google-wallet-link="true"
-                    onClick={() => trackEvent('club_google_wallet_click', { code: member.member_code })}
-                    className="min-h-[48px] px-4 py-2.5 rounded-[4px] bg-[#171411] hover:bg-[#C4490B] text-white font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <Wallet className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{clubT.googleWalletBtn}</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  </a>
-                ) : (
-                  <span className="min-h-[48px] px-4 py-2.5 rounded-[4px] bg-[#F1EEE7] text-[#3C372F] font-mono text-[13px] font-semibold flex items-center justify-center">
-                    {clubT.googleWalletLoading}
-                  </span>
-                )}
-
-                <button
-                  type="button"
-                  data-apple-wallet-trigger="true"
-                  onClick={() => {
-                    setIsAppleModalOpen(true);
-                    trackEvent('club_apple_preview_click', { code: member.member_code });
-                  }}
-                  className="min-h-[48px] px-4 py-2.5 rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/16 font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                <h2
+                  className="text-2xl sm:text-3xl font-black text-[#171411] leading-tight pt-0.5 break-words"
+                  style={{ fontFamily: 'var(--font-display)' }}
                 >
-                  <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{clubT.appleWalletBtn}</span>
-                </button>
+                  {member.full_name}
+                </h2>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <span className="font-mono text-sm font-bold text-[#B8440A]" dir="ltr">
+                    {member.member_code}
+                  </span>
+
+                  <button
+                    type="button"
+                    data-club-copy-code="true"
+                    onClick={handleCopyMemberCode}
+                    className="min-h-[44px] px-3 py-1.5 rounded-[4px] bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    {copiedCode ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5 text-[#B8440A] shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{copiedCode ? clubT.copiedCode || 'Copied!' : clubT.copyCodeBtn || 'Copy ID'}</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="pt-1">
+              {/* 3-Step Visual "How To Use Your Pass" Onboarding Box */}
+              <div className="rounded-xl bg-[#FBFAF7] border border-[#171411]/10 p-4 space-y-3">
+                <h3 className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#625B51]">
+                  {clubT.howToTitle || 'How to use your pass'}
+                </h3>
+                <ol className="space-y-3">
+                  {(clubT.steps || []).map((step, idx) => {
+                    const isUnlockedStep = idx === 2 && classicRemaining === 0;
+                    return (
+                      <li key={step.title} className="flex items-start gap-3">
+                        <span
+                          className={`w-6 h-6 rounded-full flex items-center justify-center font-mono text-xs font-bold shrink-0 mt-0.5 ${
+                            isUnlockedStep
+                              ? 'bg-emerald-700 text-white'
+                              : 'bg-[#15110D] text-[#F4BC2E]'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <span className="block font-sans text-sm font-bold text-[#171411] leading-snug">
+                            {step.title}
+                          </span>
+                          <span className="block text-sm text-[#4F483F] leading-snug mt-0.5">
+                            {step.desc}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+
+              {/* Action Hierarchy: Primary Order CTA + Save Pass Row */}
+              <div className="space-y-2.5">
                 <button
                   type="button"
+                  data-club-order-cta="true"
+                  onClick={handleOrderAndEarn}
+                  className="w-full min-h-[48px] px-5 py-3 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] text-white font-sans font-bold text-sm uppercase tracking-[0.08em] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{clubT.orderEarnCta || 'Order & earn points'}</span>
+                  <ArrowIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </button>
+
+                {googleWalletUrl ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <a
+                      href={googleWalletUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-google-wallet-link="true"
+                      onClick={() => trackEvent('club_google_wallet_click', { code: member.member_code })}
+                      className="min-h-[48px] px-4 py-2.5 rounded-[4px] bg-[#15110D] hover:bg-[#3C372F] text-white font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <Wallet className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{clubT.googleWalletBtn}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    </a>
+
+                    <button
+                      type="button"
+                      data-club-download-qr="true"
+                      onClick={handleDownloadPass}
+                      disabled={!qrDataUrl}
+                      className="min-h-[48px] px-4 py-2.5 rounded-[4px] bg-white hover:bg-[#F1EEE7] disabled:opacity-50 text-[#171411] border border-[#171411]/16 font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      {downloadedQr ? (
+                        <Check className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>
+                        {downloadedQr
+                          ? clubT.downloadedQr || 'QR saved!'
+                          : clubT.downloadQrBtn || 'Save QR image'}
+                      </span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    data-club-download-qr="true"
+                    onClick={handleDownloadPass}
+                    disabled={!qrDataUrl}
+                    className="w-full min-h-[48px] px-4 py-2.5 rounded-[4px] bg-[#15110D] hover:bg-[#C4490B] disabled:opacity-50 text-white font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    {downloadedQr ? (
+                      <Check className="w-4 h-4 text-[#F4BC2E] shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>
+                      {downloadedQr
+                        ? clubT.downloadedQr || 'QR saved!'
+                        : clubT.downloadQrBtn || 'Save QR image'}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {/* Progressive Disclosure Activity Accordion */}
+              <div>
+                <button
+                  type="button"
+                  data-club-history-toggle="true"
                   onClick={() => setIsHistoryOpen((v) => !v)}
                   className="min-h-[44px] w-full flex items-center justify-between px-3.5 py-2 rounded-lg bg-[#FBFAF7] border border-[#171411]/12 hover:border-[#171411]/25 font-sans text-[13px] font-bold uppercase text-[#171411] cursor-pointer transition-colors"
                 >
@@ -606,7 +802,7 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                         <div key={tx.id} className="py-2.5 flex items-center justify-between gap-3">
                           <div className="min-w-0">
                             <span className="font-sans text-sm font-semibold text-[#171411] block truncate">
-                              {tx.note || clubT.txTypes?.[tx.tx_type] || tx.tx_type}
+                              {formatTxTitle(tx)}
                             </span>
                             <span className="font-mono text-xs text-[#625B51]">
                               {getBranchLabel(tx.branch_id)}
@@ -618,13 +814,40 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                               tx.points_delta >= 0 ? 'text-emerald-700' : 'text-[#B8440A]'
                             }`}
                           >
-                            {tx.points_delta >= 0 ? `+${tx.points_delta}` : tx.points_delta} pts
+                            {tx.points_delta >= 0
+                              ? `+${tx.points_delta.toLocaleString(numLocale)}`
+                              : tx.points_delta.toLocaleString(numLocale)}{' '}
+                            pts
                           </span>
                         </div>
                       ))
                     )}
                   </div>
                 )}
+              </div>
+
+              {/* Quiet Footer Utility Row */}
+              <div className="pt-3 border-t border-[#171411]/10 flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => fetchMemberByQuery(member.member_code, true)}
+                  disabled={isRefreshing}
+                  className="min-h-[44px] px-2 text-[13px] font-semibold text-[#4F483F] hover:text-[#171411] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>{clubT.refreshBtn}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSwitchMember}
+                  className="min-h-[44px] px-2 text-[13px] font-semibold text-[#4F483F] hover:text-[#171411] underline underline-offset-4 cursor-pointer transition-colors"
+                >
+                  {clubT.switchAccount}
+                </button>
               </div>
             </div>
           )}
@@ -715,22 +938,29 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                 </div>
 
                 {/* Scannable QR Box */}
-                <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-xl bg-[#FBFAF7] border border-[#171411]/12 p-2 flex items-center justify-center shrink-0">
-                  {qrDataUrl ? (
-                    <img
-                      src={qrDataUrl}
-                      alt={`QR ${member.member_code}`}
-                      width="120"
-                      height="120"
-                      className="w-full h-full object-contain"
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center justify-center text-center text-[#171411]">
-                      <QrCode className="w-12 h-12 text-[#171411]" aria-hidden="true" />
-                      <span className="font-mono text-xs font-bold uppercase mt-1 leading-tight">
-                        {displayMemberCode}
-                      </span>
-                    </div>
+                <div className="flex flex-col items-center shrink-0">
+                  <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-xl bg-[#FBFAF7] border border-[#171411]/12 p-2.5 flex items-center justify-center">
+                    {qrDataUrl ? (
+                      <img
+                        src={qrDataUrl}
+                        alt={`QR ${member.member_code}`}
+                        width="120"
+                        height="120"
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center text-center text-[#171411]">
+                        <QrCode className="w-12 h-12 text-[#171411]" aria-hidden="true" />
+                        <span className="font-mono text-xs font-bold uppercase mt-1 leading-tight">
+                          {displayMemberCode}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  {qrDataUrl && (
+                    <span className="mt-1.5 text-xs font-mono font-semibold text-[#625B51] text-center">
+                      {clubT.scanAtCounter || 'Scan at counter'}
+                    </span>
                   )}
                 </div>
               </div>
@@ -778,7 +1008,23 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                 </div>
               </div>
 
-              {!member && (
+              {member ? (
+                <div className="pt-2 border-t border-[#171411]/8 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm text-[#4F483F]">
+                  <span>{clubT.activePassHint}</span>
+                  <button
+                    type="button"
+                    data-apple-wallet-trigger="true"
+                    onClick={() => {
+                      setIsAppleModalOpen(true);
+                      trackEvent('club_apple_preview_click', { code: member.member_code });
+                    }}
+                    className="min-h-[44px] inline-flex items-center gap-1.5 text-[#171411] hover:text-[#B8440A] font-sans font-bold underline underline-offset-4 cursor-pointer shrink-0 self-start sm:self-auto"
+                  >
+                    <Smartphone className="w-4 h-4" aria-hidden="true" />
+                    <span>{clubT.appleWalletBtn}</span>
+                  </button>
+                </div>
+              ) : (
                 <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm text-[#4F483F]">
                   <span>{clubT.previewNote}</span>
                   <button
