@@ -531,35 +531,40 @@ export const AdminDashboard = () => {
 
     const urgencyClass =
       waitInfo.urgency === 'critical'
-        ? 'bg-rose-500 text-white animate-pulse'
+        ? 'bg-rose-600 text-white animate-pulse'
         : waitInfo.urgency === 'warn'
-        ? 'bg-mo-yellow text-black'
-        : 'bg-emerald-300 text-black';
+        ? 'bg-amber-50 text-amber-900 border border-amber-200'
+        : 'bg-emerald-50 text-emerald-800 border border-emerald-200';
 
     return (
       <article
         key={order.id}
         data-admin-order-card={order.order_code}
-        className={`rounded-2xl border-2 border-black bg-white p-4 space-y-2.5 shadow-[4px_4px_0px_#000] ${
-          mode === 'pending' && waitInfo.urgency === 'critical' ? 'ring-2 ring-rose-500' : ''
+        className={`rounded-2xl border bg-white p-4 sm:p-5 space-y-3 shadow-[0_6px_20px_rgba(23,20,17,0.05)] ${
+          mode === 'pending' && waitInfo.urgency === 'critical'
+            ? 'border-rose-400 ring-1 ring-rose-300'
+            : 'border-[#171411]/12'
         }`}
       >
         {/* Top Row: Code + Elapsed Timer + Branch + MO CLUB */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs font-black px-2.5 py-1 rounded-lg bg-[#111111] text-mo-yellow border border-black" dir="ltr">
+            <span
+              className="font-mono text-xs font-bold px-2.5 py-1 rounded-md bg-[#15110D] text-[#F4BC2E]"
+              dir="ltr"
+            >
               {order.order_code}
             </span>
 
             <span
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-black font-mono text-[11px] font-black ${urgencyClass}`}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-mono text-xs font-bold ${urgencyClass}`}
             >
-              <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{mode === 'calling' ? `En appel · ${waitInfo.label}` : waitInfo.label}</span>
             </span>
 
             {user?.role === 'super_admin' && (
-              <span className="px-2 py-0.5 rounded-md bg-[#FFF8E7] border border-black font-mono text-[11px] font-bold text-black">
+              <span className="px-2.5 py-1 rounded-md bg-[#F1EEE7] font-mono text-xs font-bold text-[#3C372F]">
                 {getBranchName(order.branch_id)}
               </span>
             )}
@@ -567,16 +572,17 @@ export const AdminDashboard = () => {
 
           {order.clubMember ? (
             <span
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-mo-yellow text-black border border-black font-mono text-[11px] font-black"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 font-mono text-xs font-bold"
               dir="ltr"
             >
-              <Crown className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <Crown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>
-                {order.clubMember.member_code} · {order.clubMember.points_balance.toLocaleString()} pts
+                {order.clubMember.member_code} ·{' '}
+                {order.clubMember.points_balance.toLocaleString('fr-FR')} pts
               </span>
             </span>
           ) : order.club_opt_in ? (
-            <span className="px-2 py-0.5 rounded-full bg-[#FFF8E7] text-[#333333] border border-black/30 font-mono text-[10px] font-bold uppercase">
+            <span className="px-2.5 py-1 rounded-full bg-[#F1EEE7] text-[#B8440A] font-mono text-xs font-bold uppercase">
               +MO CLUB à la livraison
             </span>
           ) : null}
@@ -585,18 +591,18 @@ export const AdminDashboard = () => {
         {/* Customer Name + Phone + Total */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <h3 className="font-display uppercase text-2xl text-black leading-none truncate">
+            <h3 className="font-display font-black uppercase text-xl sm:text-2xl tracking-[-0.02em] text-[#171411] leading-none truncate">
               {order.customer_name}
             </h3>
             {mode === 'calling' && (
-              <span className="font-mono text-[11px] text-[#333333] font-bold">
+              <span className="font-mono text-xs text-[#625B51] font-semibold">
                 (reçue {createdInfo.label})
               </span>
             )}
           </div>
 
-          <span className="font-mono text-lg font-black text-mo-orange shrink-0" dir="ltr">
-            {Number(order.total_dzd || 0).toLocaleString()} DA
+          <span className="font-mono text-lg font-bold text-[#B8440A] tabular-nums shrink-0" dir="ltr">
+            {Number(order.total_dzd || 0).toLocaleString('fr-FR')} DA
           </span>
         </div>
 
@@ -604,40 +610,40 @@ export const AdminDashboard = () => {
         <div className="flex flex-wrap items-center gap-2">
           <a
             href={`tel:${order.customer_phone_e164}`}
-            className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#FFF8E7] hover:bg-mo-yellow text-black border-2 border-black font-mono text-xs font-black inline-flex items-center gap-1.5 transition-colors"
+            className="min-h-[44px] px-3 py-1.5 rounded-[4px] bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-mono text-[13px] font-bold inline-flex items-center gap-1.5 transition-colors"
             dir="ltr"
           >
-            <Phone className="w-3.5 h-3.5 text-mo-orange shrink-0" aria-hidden="true" />
+            <Phone className="w-4 h-4 text-[#B8440A] shrink-0" aria-hidden="true" />
             <span>{order.customer_phone_e164}</span>
           </a>
 
           <button
             type="button"
             onClick={() => handleCopyPhone(order.id, order.customer_phone_e164)}
-            className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white hover:bg-mo-yellow text-black border-2 border-black font-mono text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="min-h-[44px] px-3 py-1.5 rounded-[4px] bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-mono text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             {copiedPhoneId === order.id ? (
-              <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+              <Check className="w-4 h-4 text-emerald-700" aria-hidden="true" />
             ) : (
-              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              <Copy className="w-4 h-4" aria-hidden="true" />
             )}
             <span>{copiedPhoneId === order.id ? 'Copié' : 'Copier'}</span>
           </button>
 
-          <div className="flex-1 min-w-[180px] flex items-center gap-1.5 text-xs font-bold text-[#111111] truncate">
-            <MapPin className="w-4 h-4 text-mo-orange shrink-0" aria-hidden="true" />
+          <div className="flex-1 min-w-[180px] flex items-center gap-1.5 text-sm font-medium text-[#3C372F] truncate">
+            <MapPin className="w-4 h-4 text-[#B8440A] shrink-0" aria-hidden="true" />
             <span className="truncate">{order.customer_address}</span>
           </div>
         </div>
 
         {order.customer_note && (
-          <p className="text-xs font-medium text-[#333333] bg-[#FFF8E7] border border-black/15 rounded-lg px-2.5 py-1">
+          <p className="text-sm text-[#3C372F] bg-[#F1EEE7] rounded-lg px-3 py-2">
             Note : {order.customer_note}
           </p>
         )}
 
         {/* Compact Items Summary */}
-        <div className="rounded-xl bg-[#FFFDF5] border border-black/20 px-3 py-2 text-xs font-bold text-black">
+        <div className="rounded-xl bg-[#FBFAF7] border border-[#171411]/10 px-3.5 py-2.5 text-sm font-semibold text-[#171411]">
           {itemsSummary}
         </div>
 
@@ -650,7 +656,7 @@ export const AdminDashboard = () => {
                 disabled={isBusy}
                 data-order-action="calling"
                 onClick={() => handleOrderAction(order.id, 'calling')}
-                className="flex-1 min-w-[160px] min-h-[44px] px-4 py-2 rounded-xl bg-[#111111] hover:bg-mo-yellow text-mo-yellow hover:text-black border-2 border-black font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                className="flex-1 min-w-[160px] min-h-[44px] px-4 py-2 rounded-[4px] bg-[#15110D] hover:bg-[#C4490B] disabled:opacity-60 text-white font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
                 <PhoneCall className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Appel en cours</span>
@@ -661,7 +667,7 @@ export const AdminDashboard = () => {
                 disabled={isBusy}
                 data-order-action="accepted"
                 onClick={() => handleOrderAction(order.id, 'accepted')}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-mo-orange hover:bg-mo-yellow text-black border-2 border-black font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                className="min-h-[44px] px-4 py-2 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-60 text-white font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Accepter</span>
@@ -671,7 +677,7 @@ export const AdminDashboard = () => {
                 type="button"
                 disabled={isBusy}
                 onClick={() => setRejectingOrderId(isRejecting ? null : order.id)}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-rose-200 text-black border-2 border-black font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-white hover:bg-rose-50 disabled:opacity-60 text-rose-800 border border-rose-300 font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Refuser</span>
@@ -686,7 +692,7 @@ export const AdminDashboard = () => {
                 disabled={isBusy}
                 data-order-action="accepted"
                 onClick={() => handleOrderAction(order.id, 'accepted')}
-                className="flex-1 min-w-[160px] min-h-[44px] px-4 py-2 rounded-xl bg-mo-orange hover:bg-mo-yellow text-black border-2 border-black font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                className="flex-1 min-w-[160px] min-h-[44px] px-4 py-2 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-60 text-white font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
                 <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Accepter la commande</span>
@@ -696,7 +702,7 @@ export const AdminDashboard = () => {
                 type="button"
                 disabled={isBusy}
                 onClick={() => setRejectingOrderId(isRejecting ? null : order.id)}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-rose-200 text-black border-2 border-black font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-white hover:bg-rose-50 disabled:opacity-60 text-rose-800 border border-rose-300 font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Refuser</span>
@@ -706,7 +712,7 @@ export const AdminDashboard = () => {
                 type="button"
                 disabled={isBusy}
                 onClick={() => handleOrderAction(order.id, 'pending')}
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-[#FFF8E7] hover:bg-mo-yellow text-black border-2 border-black font-mono text-[11px] font-black uppercase cursor-pointer transition-colors"
+                className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-[#FBFAF7] hover:bg-[#F1EEE7] disabled:opacity-60 text-[#171411] border border-[#171411]/15 font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
               >
                 Remettre en attente
               </button>
@@ -720,12 +726,12 @@ export const AdminDashboard = () => {
                 disabled={isBusy}
                 data-order-action="completed"
                 onClick={() => handleOrderAction(order.id, 'completed')}
-                className="flex-1 min-w-[180px] min-h-[48px] px-4 py-2.5 rounded-xl bg-emerald-300 hover:bg-mo-yellow text-black border-2 border-black shadow-[3px_3px_0px_#000] font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                className="flex-1 min-w-[180px] min-h-[48px] px-4 py-2.5 rounded-[4px] bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
                 <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>
                   {order.club_opt_in
-                    ? `Terminée / Payée (+${Number(order.total_dzd || 0).toLocaleString()} pts)`
+                    ? `Terminée / Payée (+${Number(order.total_dzd || 0).toLocaleString('fr-FR')} pts)`
                     : 'Terminée / Payée'}
                 </span>
               </button>
@@ -734,7 +740,7 @@ export const AdminDashboard = () => {
                 type="button"
                 disabled={isBusy}
                 onClick={() => setRejectingOrderId(isRejecting ? null : order.id)}
-                className="min-h-[48px] px-3.5 py-2 rounded-xl bg-white hover:bg-rose-200 text-black border-2 border-black font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                className="min-h-[48px] px-3.5 py-2 rounded-[4px] bg-white hover:bg-rose-50 disabled:opacity-60 text-rose-800 border border-rose-300 font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Annuler</span>
@@ -745,8 +751,8 @@ export const AdminDashboard = () => {
 
         {/* Inline Quick Rejection Presets */}
         {isRejecting && (
-          <div className="pt-2 border-t border-black/15 flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[11px] font-black uppercase text-[#333333]">
+          <div className="pt-2.5 border-t border-[#171411]/10 flex flex-wrap items-center gap-2">
+            <span className="font-mono text-xs font-bold uppercase text-[#625B51]">
               Motif :
             </span>
             {REJECT_PRESETS.map((reason) => (
@@ -755,7 +761,7 @@ export const AdminDashboard = () => {
                 type="button"
                 disabled={isBusy}
                 onClick={() => handleOrderAction(order.id, 'rejected', reason)}
-                className="min-h-[44px] px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-300 text-black border-2 border-black font-mono text-xs font-black cursor-pointer transition-colors"
+                className="min-h-[44px] px-3 py-1.5 rounded-[4px] bg-rose-50 hover:bg-rose-100 disabled:opacity-60 text-rose-900 border border-rose-200 font-sans text-[13px] font-semibold cursor-pointer transition-colors"
               >
                 {reason}
               </button>
@@ -768,30 +774,39 @@ export const AdminDashboard = () => {
 
   if (!authChecked) {
     return (
-      <div className="min-h-screen bg-[#FFFDF5] flex items-center justify-center font-mono text-sm font-black text-black">
+      <div className="min-h-screen bg-[#FBFAF7] flex items-center justify-center font-mono text-sm font-semibold text-[#3C372F]">
         Chargement de MO PIZZA Dispatch...
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#FFFDF5] text-[#111111] font-sans">
+    <div className="min-h-screen bg-[#FBFAF7] text-[#171411] font-sans">
       {/* Header Bar */}
-      <header className="sticky top-0 z-40 bg-[#111111] text-[#FFFDF5] border-b-3 border-black px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <header className="sticky top-0 z-40 bg-[#15110D] text-[#FBFAF7] border-b border-white/10 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <a
             href="/"
-            className="w-11 h-11 rounded-xl bg-white hover:bg-mo-yellow text-black border-2 border-black flex items-center justify-center shrink-0 transition-colors"
+            className="w-11 h-11 rounded-[4px] bg-white/10 hover:bg-white/20 text-white border border-white/15 flex items-center justify-center shrink-0 transition-colors"
             aria-label="Retour au site"
             title="Retour au site"
           >
             <ArrowLeft className="w-5 h-5" aria-hidden="true" />
           </a>
+          <div className="w-10 h-10 rounded-lg bg-[#ED732D] overflow-hidden shrink-0">
+            <img
+              src="/logo.svg"
+              alt="MO PIZZA"
+              width="40"
+              height="40"
+              className="w-full h-full object-cover"
+            />
+          </div>
           <div className="min-w-0">
-            <h1 className="font-display uppercase text-2xl sm:text-3xl leading-none text-mo-yellow truncate">
-              MO PIZZA DISPATCH
+            <h1 className="font-display font-black uppercase text-xl sm:text-2xl tracking-[-0.02em] leading-none text-white truncate">
+              MO PIZZA <span className="text-[#ED732D]">DISPATCH</span>
             </h1>
-            <span className="block font-mono text-[11px] font-bold text-[#FFFDF5]/80 truncate">
+            <span className="block font-mono text-xs font-medium text-white/70 truncate mt-0.5">
               {user ? `${user.displayName} (@${user.username})` : 'Portail Agences & HQ'}
             </span>
           </div>
@@ -803,10 +818,10 @@ export const AdminDashboard = () => {
               type="button"
               onClick={handleToggleSound}
               aria-pressed={soundEnabled}
-              className={`min-h-[44px] px-3 py-2 rounded-xl border-2 border-black font-mono text-xs font-black uppercase inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`min-h-[44px] px-3 py-2 rounded-[4px] font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                 soundEnabled
-                  ? 'bg-mo-yellow text-black hover:bg-mo-orange'
-                  : 'bg-white/15 text-[#FFFDF5] hover:bg-white/25'
+                  ? 'bg-[#F4BC2E]/15 text-[#F4BC2E] border border-[#F4BC2E]/35 hover:bg-[#F4BC2E]/25'
+                  : 'bg-white/10 text-white/75 border border-white/15 hover:bg-white/20'
               }`}
             >
               {soundEnabled ? (
@@ -823,7 +838,7 @@ export const AdminDashboard = () => {
                 ensureAudioContext();
                 playChime();
               }}
-              className="min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-mo-yellow text-black border-2 border-black font-mono text-xs font-black uppercase inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="min-h-[44px] px-3 py-2 rounded-[4px] bg-white/10 hover:bg-white/20 text-white border border-white/15 font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Bell className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">Tester son</span>
@@ -833,7 +848,7 @@ export const AdminDashboard = () => {
               <button
                 type="button"
                 onClick={handleRequestNotifications}
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-mo-orange hover:bg-mo-yellow text-black border-2 border-black font-mono text-xs font-black uppercase cursor-pointer transition-colors"
+                className="min-h-[44px] px-3 py-2 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] text-white font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
               >
                 Activer alertes PC
               </button>
@@ -842,7 +857,7 @@ export const AdminDashboard = () => {
             <button
               type="button"
               onClick={handleLogout}
-              className="min-h-[44px] px-3 py-2 rounded-xl bg-mo-orange hover:bg-mo-yellow text-black border-2 border-black font-mono text-xs font-black uppercase inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="min-h-[44px] px-3 py-2 rounded-[4px] bg-white/10 hover:bg-[#C4490B] text-white border border-white/15 font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">Déconnexion</span>
@@ -854,16 +869,16 @@ export const AdminDashboard = () => {
       {!user ? (
         /* 6-User Login Gate */
         <main className="max-w-md mx-auto px-4 py-10 sm:py-16">
-          <section className="rounded-3xl bg-white border-3 border-black p-6 shadow-[6px_6px_0px_#000] space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-mo-yellow border-2 border-black flex items-center justify-center shrink-0">
-                <Lock className="w-6 h-6 text-black" aria-hidden="true" />
+          <section className="rounded-2xl bg-white border border-[#171411]/12 p-6 sm:p-7 shadow-[0_20px_50px_rgba(23,20,17,0.08)] space-y-5">
+            <div className="flex items-center gap-3.5">
+              <div className="w-12 h-12 rounded-xl bg-[#15110D] text-[#F4BC2E] flex items-center justify-center shrink-0">
+                <Lock className="w-6 h-6" aria-hidden="true" />
               </div>
               <div>
-                <h2 className="font-display uppercase text-3xl text-black leading-none">
+                <h2 className="font-display font-black uppercase text-2xl sm:text-3xl tracking-[-0.02em] text-[#171411] leading-none">
                   Connexion Agence
                 </h2>
-                <p className="text-xs text-[#333333] font-medium mt-1">
+                <p className="text-sm text-[#4F483F] mt-1">
                   Accès réservé aux équipes MO PIZZA.
                 </p>
               </div>
@@ -873,7 +888,7 @@ export const AdminDashboard = () => {
               <div>
                 <label
                   htmlFor="admin-username"
-                  className="block text-xs font-mono font-black uppercase text-[#111111] mb-1.5"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
                 >
                   Identifiant
                 </label>
@@ -886,14 +901,14 @@ export const AdminDashboard = () => {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Votre identifiant"
-                  className="w-full min-h-[48px] px-3.5 py-2.5 rounded-xl bg-[#FFFDF5] text-black placeholder:text-[#555555] border-2 border-black font-mono text-sm font-bold"
+                  className="w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-mono text-base sm:text-[15px] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="admin-password"
-                  className="block text-xs font-mono font-black uppercase text-[#111111] mb-1.5"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
                 >
                   Mot de passe
                 </label>
@@ -906,14 +921,14 @@ export const AdminDashboard = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full min-h-[48px] px-3.5 py-2.5 rounded-xl bg-[#FFFDF5] text-black placeholder:text-[#555555] border-2 border-black font-mono text-sm font-bold"
+                  className="w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-mono text-base sm:text-[15px] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
                 />
               </div>
 
               {loginError && (
                 <div
                   role="alert"
-                  className="rounded-xl bg-rose-100 border-2 border-black px-3.5 py-2.5 text-xs font-bold text-black"
+                  className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-sm font-semibold text-rose-900"
                 >
                   {loginError}
                 </div>
@@ -923,7 +938,7 @@ export const AdminDashboard = () => {
                 type="submit"
                 data-admin-login-btn="true"
                 disabled={isLoggingIn}
-                className="w-full min-h-[52px] rounded-2xl bg-mo-orange hover:bg-mo-yellow disabled:opacity-60 text-black font-sans font-black text-sm uppercase tracking-wider border-2 border-black shadow-[4px_4px_0px_#000] cursor-pointer transition-colors"
+                className="w-full min-h-[48px] rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-60 text-white font-sans font-bold text-sm uppercase tracking-[0.08em] cursor-pointer transition-colors"
               >
                 {isLoggingIn ? 'Connexion...' : 'Ouvrir le poste'}
               </button>
@@ -939,16 +954,16 @@ export const AdminDashboard = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('orders')}
-                className={`min-h-[44px] px-4 py-2 rounded-xl border-2 border-black font-sans font-black text-xs uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                className={`min-h-[44px] px-4 py-2 rounded-[4px] font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
                   activeTab === 'orders'
-                    ? 'bg-mo-orange text-black shadow-[3px_3px_0px_#000]'
-                    : 'bg-white hover:bg-mo-yellow text-black'
+                    ? 'bg-[#15110D] text-white shadow-[0_4px_12px_rgba(23,20,17,0.14)]'
+                    : 'bg-white hover:bg-[#F1EEE7] text-[#3C372F] hover:text-[#171411] border border-[#171411]/12'
                 }`}
               >
                 <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Commandes</span>
                 {summary.pendingCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-black text-mo-yellow font-mono text-[11px] font-black">
+                  <span className="px-2 py-0.5 rounded-full bg-[#C4490B] text-white font-mono text-xs font-bold">
                     {summary.pendingCount}
                   </span>
                 )}
@@ -957,10 +972,10 @@ export const AdminDashboard = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('club')}
-                className={`min-h-[44px] px-4 py-2 rounded-xl border-2 border-black font-sans font-black text-xs uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                className={`min-h-[44px] px-4 py-2 rounded-[4px] font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
                   activeTab === 'club'
-                    ? 'bg-mo-orange text-black shadow-[3px_3px_0px_#000]'
-                    : 'bg-white hover:bg-mo-yellow text-black'
+                    ? 'bg-[#15110D] text-white shadow-[0_4px_12px_rgba(23,20,17,0.14)]'
+                    : 'bg-white hover:bg-[#F1EEE7] text-[#3C372F] hover:text-[#171411] border border-[#171411]/12'
                 }`}
               >
                 <QrCode className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -971,10 +986,10 @@ export const AdminDashboard = () => {
                 type="button"
                 data-admin-tab="customers"
                 onClick={() => setActiveTab('customers')}
-                className={`min-h-[44px] px-4 py-2 rounded-xl border-2 border-black font-sans font-black text-xs uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                className={`min-h-[44px] px-4 py-2 rounded-[4px] font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
                   activeTab === 'customers'
-                    ? 'bg-mo-orange text-black shadow-[3px_3px_0px_#000]'
-                    : 'bg-white hover:bg-mo-yellow text-black'
+                    ? 'bg-[#15110D] text-white shadow-[0_4px_12px_rgba(23,20,17,0.14)]'
+                    : 'bg-white hover:bg-[#F1EEE7] text-[#3C372F] hover:text-[#171411] border border-[#171411]/12'
                 }`}
               >
                 <Contact className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -985,10 +1000,10 @@ export const AdminDashboard = () => {
                 <button
                   type="button"
                   onClick={() => setActiveTab('team')}
-                  className={`min-h-[44px] px-4 py-2 rounded-xl border-2 border-black font-sans font-black text-xs uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                  className={`min-h-[44px] px-4 py-2 rounded-[4px] font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
                     activeTab === 'team'
-                      ? 'bg-mo-orange text-black shadow-[3px_3px_0px_#000]'
-                      : 'bg-white hover:bg-mo-yellow text-black'
+                      ? 'bg-[#15110D] text-white shadow-[0_4px_12px_rgba(23,20,17,0.14)]'
+                      : 'bg-white hover:bg-[#F1EEE7] text-[#3C372F] hover:text-[#171411] border border-[#171411]/12'
                   }`}
                 >
                   <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -1005,10 +1020,10 @@ export const AdminDashboard = () => {
                     ? fetchOrders(true)
                     : setCustomersRefreshNonce((n) => n + 1)
                 }
-                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-mo-yellow text-black border-2 border-black font-mono text-xs font-black uppercase inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <RefreshCw
-                  className={`w-3.5 h-3.5 ${
+                  className={`w-4 h-4 ${
                     (activeTab === 'orders' ? isLoadingOrders : isLoadingCustomers)
                       ? 'animate-spin'
                       : ''
@@ -1023,7 +1038,7 @@ export const AdminDashboard = () => {
           {errorMsg && (
             <div
               role="alert"
-              className="rounded-2xl bg-rose-100 border-2 border-black px-4 py-3 text-xs font-black text-black"
+              className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-900"
             >
               {errorMsg}
             </div>
@@ -1032,7 +1047,7 @@ export const AdminDashboard = () => {
           {toastMsg && (
             <div
               role="status"
-              className="rounded-2xl bg-emerald-300 border-2 border-black px-4 py-3 text-xs font-black text-black flex items-center gap-2 shadow-[3px_3px_0px_#000]"
+              className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-900 flex items-center gap-2"
             >
               <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{toastMsg}</span>
@@ -1048,10 +1063,10 @@ export const AdminDashboard = () => {
                   <button
                     type="button"
                     onClick={() => handleBranchFilterChange('all')}
-                    className={`shrink-0 min-h-[44px] px-3.5 py-2 rounded-xl border-2 border-black font-mono text-xs font-black uppercase cursor-pointer transition-colors ${
+                    className={`shrink-0 min-h-[44px] px-3.5 py-2 rounded-[4px] font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
                       branchFilter === 'all'
-                        ? 'bg-black text-mo-yellow'
-                        : 'bg-white hover:bg-mo-yellow text-black'
+                        ? 'bg-[#15110D] text-white'
+                        : 'bg-white hover:bg-[#F1EEE7] text-[#3C372F] border border-[#171411]/12'
                     }`}
                   >
                     Toutes (5)
@@ -1061,10 +1076,10 @@ export const AdminDashboard = () => {
                       key={b.id}
                       type="button"
                       onClick={() => handleBranchFilterChange(b.id)}
-                      className={`shrink-0 min-h-[44px] px-3.5 py-2 rounded-xl border-2 border-black font-mono text-xs font-black uppercase cursor-pointer transition-colors ${
+                      className={`shrink-0 min-h-[44px] px-3.5 py-2 rounded-[4px] font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
                         branchFilter === b.id
-                          ? 'bg-black text-mo-yellow'
-                          : 'bg-white hover:bg-mo-yellow text-black'
+                          ? 'bg-[#15110D] text-white'
+                          : 'bg-white hover:bg-[#F1EEE7] text-[#3C372F] border border-[#171411]/12'
                       }`}
                     >
                       {b.name}
@@ -1074,37 +1089,37 @@ export const AdminDashboard = () => {
               )}
 
               {/* Compact Flat Summary Bar */}
-              <div className="rounded-2xl border-2 border-black bg-white grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-black/15">
-                <div className="p-3.5">
-                  <span className="block font-mono text-[11px] font-bold uppercase text-[#333333]">
+              <div className="rounded-2xl border border-[#171411]/12 bg-white shadow-[0_4px_16px_rgba(23,20,17,0.04)] grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#171411]/10">
+                <div className="p-4">
+                  <span className="block text-xs font-semibold uppercase tracking-wider text-[#625B51]">
                     À appeler
                   </span>
-                  <span className="font-display text-3xl text-mo-orange" dir="ltr">
+                  <span className="font-display font-black text-3xl text-[#B8440A] tabular-nums" dir="ltr">
                     {summary.pendingCount}
                   </span>
                 </div>
-                <div className="p-3.5">
-                  <span className="block font-mono text-[11px] font-bold uppercase text-[#333333]">
+                <div className="p-4">
+                  <span className="block text-xs font-semibold uppercase tracking-wider text-[#625B51]">
                     Appel / Livraison
                   </span>
-                  <span className="font-display text-3xl text-black" dir="ltr">
+                  <span className="font-display font-black text-3xl text-[#171411] tabular-nums" dir="ltr">
                     {summary.callingCount + summary.acceptedCount}
                   </span>
                 </div>
-                <div className="p-3.5">
-                  <span className="block font-mono text-[11px] font-bold uppercase text-[#333333]">
+                <div className="p-4">
+                  <span className="block text-xs font-semibold uppercase tracking-wider text-[#625B51]">
                     Terminées (24h)
                   </span>
-                  <span className="font-display text-3xl text-emerald-700" dir="ltr">
+                  <span className="font-display font-black text-3xl text-emerald-700 tabular-nums" dir="ltr">
                     {summary.completed24hCount}
                   </span>
                 </div>
-                <div className="p-3.5">
-                  <span className="block font-mono text-[11px] font-bold uppercase text-[#333333]">
+                <div className="p-4">
+                  <span className="block text-xs font-semibold uppercase tracking-wider text-[#625B51]">
                     Total (24h)
                   </span>
-                  <span className="font-display text-3xl text-black" dir="ltr">
-                    {Number(summary.revenue24hDzd || 0).toLocaleString()} DA
+                  <span className="font-display font-black text-3xl text-[#171411] tabular-nums" dir="ltr">
+                    {Number(summary.revenue24hDzd || 0).toLocaleString('fr-FR')} DA
                   </span>
                 </div>
               </div>
@@ -1112,13 +1127,13 @@ export const AdminDashboard = () => {
               {/* Priority Section 1: Pending Calls */}
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-display uppercase text-2xl sm:text-3xl text-black">
+                  <h2 className="font-display font-black uppercase text-2xl sm:text-3xl tracking-[-0.02em] text-[#171411]">
                     En attente d'appel ({pendingOrders.length})
                   </h2>
                 </div>
 
                 {pendingOrders.length === 0 ? (
-                  <div className="rounded-2xl border-2 border-dashed border-black/30 bg-white/70 px-5 py-8 text-center text-sm font-bold text-[#333333]">
+                  <div className="rounded-2xl border border-dashed border-[#171411]/20 bg-white px-5 py-8 text-center text-sm font-semibold text-[#4F483F]">
                     Aucune commande en attente d'appel pour le moment.
                   </div>
                 ) : (
@@ -1132,11 +1147,11 @@ export const AdminDashboard = () => {
               {(callingOrders.length > 0 || acceptedOrders.length > 0) && (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   <section className="space-y-3">
-                    <h2 className="font-display uppercase text-2xl text-black">
+                    <h2 className="font-display font-black uppercase text-2xl tracking-[-0.02em] text-[#171411]">
                       Appel en cours ({callingOrders.length})
                     </h2>
                     {callingOrders.length === 0 ? (
-                      <p className="text-xs font-mono text-[#444444]">Aucun appel en cours.</p>
+                      <p className="text-sm text-[#4F483F]">Aucun appel en cours.</p>
                     ) : (
                       <div className="space-y-3">
                         {callingOrders.map((order) => renderOrderCard(order, 'calling'))}
@@ -1145,11 +1160,11 @@ export const AdminDashboard = () => {
                   </section>
 
                   <section className="space-y-3">
-                    <h2 className="font-display uppercase text-2xl text-black">
+                    <h2 className="font-display font-black uppercase text-2xl tracking-[-0.02em] text-[#171411]">
                       Acceptées / En livraison ({acceptedOrders.length})
                     </h2>
                     {acceptedOrders.length === 0 ? (
-                      <p className="text-xs font-mono text-[#444444]">Aucune livraison en cours.</p>
+                      <p className="text-sm text-[#4F483F]">Aucune livraison en cours.</p>
                     ) : (
                       <div className="space-y-3">
                         {acceptedOrders.map((order) => renderOrderCard(order, 'accepted'))}
@@ -1164,7 +1179,7 @@ export const AdminDashboard = () => {
                 <button
                   type="button"
                   onClick={() => setHistoryOpen((v) => !v)}
-                  className="min-h-[44px] w-full flex items-center justify-between px-4 py-2.5 rounded-2xl bg-white border-2 border-black font-mono text-xs font-black uppercase text-black cursor-pointer hover:bg-mo-yellow transition-colors"
+                  className="min-h-[44px] w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-white border border-[#171411]/12 font-sans text-[13px] font-bold uppercase tracking-wider text-[#171411] cursor-pointer hover:bg-[#F1EEE7] transition-colors"
                 >
                   <span>Historique des dernières 24h ({historyOrders.length})</span>
                   {historyOpen ? (
@@ -1175,29 +1190,29 @@ export const AdminDashboard = () => {
                 </button>
 
                 {historyOpen && historyOrders.length > 0 && (
-                  <div className="mt-3 rounded-2xl border-2 border-black bg-white divide-y divide-black/15">
+                  <div className="mt-3 rounded-xl border border-[#171411]/12 bg-white divide-y divide-[#171411]/10">
                     {historyOrders.map((order) => (
                       <div
                         key={order.id}
-                        className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                        className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm"
                       >
                         <div className="min-w-0">
-                          <span className="font-mono font-black text-black me-2" dir="ltr">
+                          <span className="font-mono font-bold text-[#171411] me-2" dir="ltr">
                             {order.order_code}
                           </span>
-                          <span className="font-bold text-black">{order.customer_name}</span>
-                          <span className="text-[#444444] mx-2">•</span>
-                          <span className="text-[#444444]">{order.customer_address}</span>
+                          <span className="font-semibold text-[#171411]">{order.customer_name}</span>
+                          <span className="text-[#625B51] mx-2">•</span>
+                          <span className="text-[#4F483F]">{order.customer_address}</span>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono font-black text-black" dir="ltr">
-                            {Number(order.total_dzd || 0).toLocaleString()} DA
+                          <span className="font-mono font-bold text-[#171411]" dir="ltr">
+                            {Number(order.total_dzd || 0).toLocaleString('fr-FR')} DA
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-full border border-black font-mono text-[10px] font-black uppercase ${
+                            className={`px-2.5 py-0.5 rounded-full font-mono text-xs font-bold uppercase ${
                               order.status === 'completed'
-                                ? 'bg-emerald-300 text-black'
-                                : 'bg-rose-200 text-black'
+                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                : 'bg-rose-50 text-rose-800 border border-rose-200'
                             }`}
                           >
                             {order.status === 'completed' ? 'Terminée' : 'Refusée'}
@@ -1236,25 +1251,25 @@ export const AdminDashboard = () => {
           {/* TAB 4: SUPER-ADMIN TEAM MANAGEMENT (6 ACCOUNTS) */}
           {activeTab === 'team' && user.role === 'super_admin' && (
             <section className="space-y-4">
-              <h2 className="font-display uppercase text-3xl text-black">
+              <h2 className="font-display font-black uppercase text-2xl sm:text-3xl tracking-[-0.02em] text-[#171411]">
                 Comptes Agences &amp; HQ (6)
               </h2>
 
               {teamLoading ? (
-                <p className="font-mono text-xs font-bold text-[#333333]">Chargement...</p>
+                <p className="font-mono text-sm font-semibold text-[#4F483F]">Chargement...</p>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {teamUsers.map((u) => (
                     <div
                       key={u.id}
-                      className="rounded-2xl border-2 border-black bg-white p-4 shadow-[4px_4px_0px_#000] space-y-3"
+                      className="rounded-2xl border border-[#171411]/12 bg-white p-5 shadow-[0_6px_20px_rgba(23,20,17,0.05)] space-y-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <span className="font-mono text-xs font-black uppercase text-mo-orange block">
+                          <span className="font-mono text-xs font-bold uppercase text-[#B8440A] block">
                             @{u.username} • {u.role === 'super_admin' ? 'HQ Super-Admin' : 'Agence'}
                           </span>
-                          <h3 className="font-display text-xl uppercase text-black">
+                          <h3 className="font-display font-black text-xl uppercase text-[#171411] mt-0.5">
                             {u.display_name}
                           </h3>
                         </div>
@@ -1264,8 +1279,10 @@ export const AdminDashboard = () => {
                             type="button"
                             disabled={savingUserId === u.id}
                             onClick={() => handleUpdateUser(u.id, { isActive: !u.is_active })}
-                            className={`min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-black font-mono text-xs font-black uppercase cursor-pointer transition-colors ${
-                              u.is_active ? 'bg-emerald-300 text-black' : 'bg-rose-200 text-black'
+                            className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                              u.is_active
+                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+                                : 'bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100'
                             }`}
                           >
                             {u.is_active ? 'Actif' : 'Désactivé'}
@@ -1282,7 +1299,7 @@ export const AdminDashboard = () => {
                           }
                           placeholder="Nouveau mot de passe (min 6)"
                           aria-label={`Nouveau mot de passe pour ${u.username}`}
-                          className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl bg-[#FFFDF5] text-black placeholder:text-[#555555] border-2 border-black font-mono text-xs font-bold"
+                          className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-mono text-base sm:text-[15px] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
                         />
                         <button
                           type="button"
@@ -1290,7 +1307,7 @@ export const AdminDashboard = () => {
                           onClick={() =>
                             handleUpdateUser(u.id, { newPassword: passwordDrafts[u.id] })
                           }
-                          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-black hover:bg-mo-orange text-mo-yellow hover:text-black disabled:opacity-40 border-2 border-black font-mono text-xs font-black uppercase inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                          className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-[#15110D] hover:bg-[#C4490B] text-white disabled:opacity-40 font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
                         >
                           <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>Changer</span>

@@ -360,17 +360,17 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
 
   if (!sessionMode) {
     return (
-      <div className="min-h-screen bg-[#FFFDF5] text-[#111111] font-sans px-4 py-12 flex items-center justify-center">
-        <section className="max-w-md w-full rounded-3xl bg-white border-3 border-black p-6 shadow-[6px_6px_0px_#000] space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-mo-yellow border-2 border-black flex items-center justify-center shrink-0">
-              <Lock className="w-6 h-6 text-black" aria-hidden="true" />
+      <div className="min-h-screen bg-[#FBFAF7] text-[#171411] font-sans px-4 py-12 flex items-center justify-center">
+        <section className="max-w-md w-full rounded-2xl bg-white border border-[#171411]/12 p-6 sm:p-7 shadow-[0_20px_50px_rgba(23,20,17,0.08)] space-y-5">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-xl bg-[#15110D] text-[#F4BC2E] flex items-center justify-center shrink-0">
+              <Lock className="w-6 h-6" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="font-display uppercase text-3xl text-black leading-none">
+              <h1 className="font-display font-black uppercase text-2xl sm:text-3xl tracking-[-0.02em] text-[#171411] leading-none">
                 Accès Caisse Sécurisé
               </h1>
-              <p className="text-xs text-[#333333] font-medium mt-1">
+              <p className="text-sm text-[#4F483F] mt-1">
                 Connectez-vous avec votre compte agence sur MO PIZZA Dispatch.
               </p>
             </div>
@@ -378,7 +378,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
 
           <a
             href="/admin"
-            className="w-full min-h-[48px] rounded-2xl bg-mo-orange hover:bg-mo-yellow text-black font-sans font-black text-sm uppercase tracking-wider border-2 border-black shadow-[4px_4px_0px_#000] flex items-center justify-center gap-2 transition-colors"
+            className="w-full min-h-[48px] rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] text-white font-sans font-bold text-sm uppercase tracking-[0.08em] flex items-center justify-center gap-2 transition-colors"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Ouvrir /admin</span>
@@ -396,16 +396,16 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
       : 0;
 
   return (
-    <div className="text-[#111111] font-sans">
+    <div className="text-[#171411] font-sans">
       <main className="max-w-xl mx-auto space-y-5">
         <div data-staff-workspace="true" className="space-y-5">
           {/* Branch Bar + Scanner Trigger */}
-          <section className="rounded-3xl bg-white border-3 border-black p-4 sm:p-5 shadow-[5px_5px_0px_#000] space-y-4">
+          <section className="rounded-2xl bg-white border border-[#171411]/12 p-5 shadow-[0_6px_20px_rgba(23,20,17,0.05)] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex-1 min-w-[180px]">
                 <label
                   htmlFor="staff-branch-active"
-                  className="block text-[11px] font-mono font-black uppercase text-[#333333] mb-1"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
                 >
                   Agence active
                 </label>
@@ -414,7 +414,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                   value={lockedBranchId || branchId}
                   disabled={Boolean(lockedBranchId)}
                   onChange={(e) => handleBranchChange(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#FFF8E7] disabled:opacity-80 text-black border-2 border-black font-sans text-xs font-black cursor-pointer disabled:cursor-not-allowed"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[#FBFAF7] disabled:opacity-80 text-[#171411] border border-[#171411]/16 font-sans text-base sm:text-[15px] font-semibold cursor-pointer disabled:cursor-not-allowed focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
                 >
                   {branchesInfo.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -428,10 +428,10 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                 type="button"
                 data-staff-scan-toggle="true"
                 onClick={() => (isScanning ? stopScanner() : startScanner())}
-                className={`min-h-[48px] px-4 py-2.5 rounded-2xl border-2 border-black shadow-[3px_3px_0px_#000] font-sans font-black text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer transition-colors self-end ${
+                className={`min-h-[48px] px-4 py-2.5 rounded-[4px] font-sans font-bold text-[13px] uppercase tracking-wider flex items-center gap-2 cursor-pointer transition-colors self-end ${
                   isScanning
-                    ? 'bg-black text-mo-yellow'
-                    : 'bg-mo-yellow hover:bg-mo-orange text-black'
+                    ? 'bg-rose-700 hover:bg-rose-800 text-white'
+                    : 'bg-[#15110D] hover:bg-[#C4490B] text-white'
                 }`}
               >
                 {isScanning ? (
@@ -449,7 +449,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
             </div>
 
             {isScanning && (
-              <div className="relative rounded-2xl overflow-hidden border-3 border-black bg-black aspect-[4/3]">
+              <div className="relative rounded-xl overflow-hidden border border-[#171411]/20 bg-[#15110D] aspect-[4/3]">
                 <video
                   ref={videoRef}
                   playsInline
@@ -458,14 +458,14 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                   className="w-full h-full object-cover"
                 />
                 <canvas ref={canvasRef} className="hidden" />
-                <div className="pointer-events-none absolute inset-6 border-2 border-mo-yellow rounded-2xl" />
+                <div className="pointer-events-none absolute inset-6 border-2 border-[#F4BC2E] rounded-xl" />
               </div>
             )}
 
             {cameraError && (
               <div
                 role="alert"
-                className="rounded-xl bg-mo-yellow/40 border-2 border-black px-3.5 py-2.5 text-xs font-bold text-black"
+                className="rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2.5 text-sm font-medium text-amber-950"
               >
                 {cameraError}
               </div>
@@ -480,12 +480,12 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                 onChange={(e) => setLookupQuery(e.target.value)}
                 placeholder="MO-XXXXXXXX / 05XX..."
                 aria-label="Code membre ou téléphone"
-                className="flex-1 min-w-0 min-h-[48px] px-3.5 py-2.5 rounded-xl bg-[#FFFDF5] text-black placeholder:text-[#555555] border-2 border-black font-mono text-sm font-bold"
+                className="flex-1 min-w-0 min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-mono text-base sm:text-[15px] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
               />
               <button
                 type="submit"
                 disabled={isBusy || !lookupQuery.trim()}
-                className="min-h-[48px] px-4 py-2.5 rounded-xl bg-black hover:bg-mo-orange text-mo-yellow hover:text-black border-2 border-black font-sans font-black text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                className="min-h-[48px] px-4 py-2.5 rounded-[4px] bg-[#15110D] hover:bg-[#C4490B] disabled:opacity-45 text-white font-sans font-bold text-[13px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
               >
                 <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Chercher</span>
@@ -496,7 +496,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
           {errorMsg && (
             <div
               role="alert"
-              className="rounded-2xl bg-rose-100 border-2 border-black px-4 py-3 text-xs font-black text-black"
+              className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-900"
             >
               {errorMsg}
             </div>
@@ -505,7 +505,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
           {toastMsg && (
             <div
               role="status"
-              className="rounded-2xl bg-emerald-300 border-2 border-black px-4 py-3 text-xs font-black text-black flex items-center gap-2 shadow-[3px_3px_0px_#000]"
+              className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-900 flex items-center gap-2"
             >
               <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{toastMsg}</span>
@@ -514,26 +514,26 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
 
           {/* Loaded Member Panel */}
           {member && (
-            <section className="rounded-3xl bg-white border-3 border-black p-5 shadow-[6px_6px_0px_#000] space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b-2 border-black/15">
+            <section className="rounded-2xl bg-white border border-[#171411]/12 p-5 shadow-[0_10px_30px_rgba(23,20,17,0.06)] space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#171411]/10">
                 <div>
-                  <span className="font-mono text-xs font-black uppercase text-mo-orange block" dir="ltr">
+                  <span className="font-mono text-xs font-bold uppercase text-[#B8440A] block" dir="ltr">
                     {member.member_code} • {member.phone_e164}
                   </span>
-                  <h2 className="font-display uppercase text-3xl text-black leading-tight mt-0.5">
+                  <h2 className="font-display font-black uppercase text-2xl sm:text-3xl tracking-[-0.02em] text-[#171411] leading-tight mt-0.5">
                     {member.full_name}
                   </h2>
-                  <span className="font-mono text-xs font-bold text-[#333333]">
+                  <span className="font-mono text-sm text-[#4F483F]">
                     {member.visits_count} crédit(s) • Total cumulé :{' '}
                     {member.lifetime_points.toLocaleString('fr-FR')} pts
                   </span>
                 </div>
 
-                <div className="px-4 py-2 rounded-2xl bg-[#111111] text-mo-yellow border-2 border-black text-center">
-                  <span className="block font-mono text-[10px] font-bold uppercase text-[#FFFDF5]/80">
+                <div className="px-4 py-2.5 rounded-xl bg-[#15110D] text-[#F4BC2E] text-center">
+                  <span className="block font-mono text-xs font-semibold uppercase text-white/75">
                     Solde Actuel
                   </span>
-                  <span className="font-display text-3xl leading-none" dir="ltr">
+                  <span className="font-display font-black text-3xl leading-none" dir="ltr">
                     {member.points_balance.toLocaleString('fr-FR')} PTS
                   </span>
                 </div>
@@ -543,9 +543,9 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                 <div
                   role="status"
                   data-staff-double-dip-warning="true"
-                  className="rounded-2xl bg-mo-yellow/75 border-2 border-black px-4 py-3 text-xs font-bold text-black flex items-start gap-2.5"
+                  className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-3 text-sm font-medium text-amber-950 flex items-start gap-2.5"
                 >
-                  <AlertTriangle className="w-4 h-4 text-black shrink-0 mt-0.5" aria-hidden="true" />
+                  <AlertTriangle className="w-4 h-4 text-amber-800 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
                     Attention : commande livraison{' '}
                     <strong dir="ltr">{recentDeliveryOrder.order_code}</strong> (
@@ -560,7 +560,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
               <div className="space-y-3">
                 <label
                   htmlFor="staff-amount-dzd"
-                  className="block text-xs font-mono font-black uppercase text-black"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F]"
                 >
                   Montant de l'addition (1 DA = 1 Point · max {LOYALTY_CONFIG.maxEarnDzd.toLocaleString('fr-FR')} DA)
                 </label>
@@ -574,10 +574,10 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                         setAmountDzd(String(val));
                         setConfirmAction(null);
                       }}
-                      className={`min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-black font-mono text-xs font-black cursor-pointer transition-colors ${
+                      className={`min-h-[44px] px-3 py-1.5 rounded-[4px] font-mono text-[13px] font-bold cursor-pointer transition-colors ${
                         parsedAmount === val
-                          ? 'bg-mo-yellow text-black'
-                          : 'bg-[#FFF8E7] hover:bg-mo-yellow text-black'
+                          ? 'bg-[#15110D] text-white'
+                          : 'bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15'
                       }`}
                       dir="ltr"
                     >
@@ -599,7 +599,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                       setAmountDzd(e.target.value);
                       setConfirmAction(null);
                     }}
-                    className="sm:w-40 min-h-[52px] px-3.5 py-2.5 rounded-xl bg-[#FFFDF5] text-black border-2 border-black font-mono text-lg font-black"
+                    className="sm:w-40 min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] border border-[#171411]/16 font-mono text-lg font-bold focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
                   />
                   <button
                     type="button"
@@ -610,7 +610,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                       parsedAmount > LOYALTY_CONFIG.maxEarnDzd
                     }
                     onClick={handleEarnRequest}
-                    className="flex-1 min-h-[52px] px-4 py-3 rounded-2xl bg-mo-orange hover:bg-mo-yellow disabled:opacity-50 text-black border-2 border-black shadow-[4px_4px_0px_#000] font-sans font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    className="flex-1 min-h-[52px] px-4 py-3 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-50 text-white font-sans font-bold text-sm uppercase tracking-[0.08em] flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
                     <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Créditer +{parsedAmount.toLocaleString('fr-FR')} pts</span>
@@ -620,9 +620,9 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                 {confirmAction?.type === 'earn' && (
                   <div
                     data-staff-earn-confirm="true"
-                    className="rounded-2xl bg-[#FFF8E7] border-2 border-black p-3.5 space-y-2.5"
+                    className="rounded-xl bg-[#F1EEE7] border border-[#171411]/12 p-4 space-y-3"
                   >
-                    <p className="text-xs font-black text-black">
+                    <p className="text-sm font-semibold text-[#171411]">
                       Montant élevé ({confirmAction.amountDzd.toLocaleString('fr-FR')} DA). Confirmer
                       le crédit de +{confirmAction.amountDzd.toLocaleString('fr-FR')} pts ?
                     </p>
@@ -631,7 +631,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                         type="button"
                         disabled={isBusy}
                         onClick={() => executeEarn(confirmAction.amountDzd, confirmAction.idempotencyKey)}
-                        className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-300 hover:bg-mo-yellow text-black border-2 border-black font-sans font-black text-xs uppercase cursor-pointer transition-colors"
+                        className="min-h-[44px] px-4 py-2 rounded-[4px] bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-sans font-bold text-[13px] uppercase tracking-wider cursor-pointer transition-colors"
                       >
                         Confirmer +{confirmAction.amountDzd.toLocaleString('fr-FR')} pts
                       </button>
@@ -639,7 +639,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                         type="button"
                         disabled={isBusy}
                         onClick={() => setConfirmAction(null)}
-                        className="min-h-[44px] px-4 py-2 rounded-xl bg-white hover:bg-rose-100 text-black border-2 border-black font-mono text-xs font-black uppercase cursor-pointer transition-colors"
+                        className="min-h-[44px] px-4 py-2 rounded-[4px] bg-white hover:bg-rose-50 disabled:opacity-50 text-rose-800 border border-rose-300 font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
                       >
                         Annuler
                       </button>
@@ -649,8 +649,8 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
               </div>
 
               {/* Reward Redemptions */}
-              <div className="pt-4 border-t-2 border-black/15 space-y-3">
-                <span className="block text-xs font-mono font-black uppercase text-[#333333]">
+              <div className="pt-4 border-t border-[#171411]/10 space-y-3">
+                <span className="block text-xs font-semibold uppercase tracking-wider text-[#625B51]">
                   Échanger une récompense ({activeBranchName})
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -659,7 +659,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                     data-staff-redeem-classic="true"
                     disabled={isBusy || member.points_balance < LOYALTY_CONFIG.classicRewardPts}
                     onClick={() => handleRedeemRequest('classic')}
-                    className="min-h-[48px] px-3.5 py-2.5 rounded-xl bg-mo-yellow hover:bg-mo-orange disabled:opacity-40 disabled:cursor-not-allowed text-black border-2 border-black font-sans font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    className="min-h-[48px] px-3.5 py-2.5 rounded-[4px] bg-[#F1EEE7] hover:bg-[#15110D] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed text-[#171411] border border-[#171411]/15 font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
                     <Gift className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>
@@ -672,7 +672,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                     data-staff-redeem-vip="true"
                     disabled={isBusy || member.points_balance < LOYALTY_CONFIG.vipRewardPts}
                     onClick={() => handleRedeemRequest('vip')}
-                    className="min-h-[48px] px-3.5 py-2.5 rounded-xl bg-black hover:bg-mo-orange disabled:opacity-40 disabled:cursor-not-allowed text-mo-yellow hover:text-black border-2 border-black font-sans font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    className="min-h-[48px] px-3.5 py-2.5 rounded-[4px] bg-[#15110D] hover:bg-[#C4490B] disabled:opacity-40 disabled:cursor-not-allowed text-[#F4BC2E] hover:text-white font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
                     <Crown className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>
@@ -684,19 +684,19 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                 {confirmAction?.type === 'redeem' && (
                   <div
                     data-staff-redeem-confirm="true"
-                    className="rounded-2xl bg-[#FFF8E7] border-2 border-black p-4 space-y-3"
+                    className="rounded-xl bg-[#F1EEE7] border border-[#171411]/12 p-4 space-y-3"
                   >
-                    <div className="flex items-start gap-2">
-                      <ShieldCheck className="w-4 h-4 text-mo-orange shrink-0 mt-0.5" aria-hidden="true" />
-                      <div className="text-xs space-y-1">
-                        <p className="font-black text-black">
+                    <div className="flex items-start gap-2.5">
+                      <ShieldCheck className="w-4 h-4 text-[#B8440A] shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="text-sm space-y-1">
+                        <p className="font-semibold text-[#171411]">
                           Confirmer l'échange :{' '}
                           {confirmAction.rewardType === 'vip'
                             ? 'Pizza VIP Gratuite'
                             : 'Pizza Classique Gratuite'}{' '}
                           (−{redeemCost.toLocaleString('fr-FR')} pts)
                         </p>
-                        <p className="font-mono font-bold text-[#333333]">
+                        <p className="font-mono text-xs font-bold text-[#4F483F]">
                           Nouveau solde :{' '}
                           {(member.points_balance - redeemCost).toLocaleString('fr-FR')} pts
                         </p>
@@ -707,7 +707,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                       <div className="space-y-1.5">
                         <label
                           htmlFor="staff-redeem-verify-code"
-                          className="block font-mono text-[11px] font-black uppercase text-black"
+                          className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F]"
                         >
                           Vérification client : code membre MO-... affiché sur son téléphone
                         </label>
@@ -719,7 +719,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                           value={redeemVerifyCode}
                           onChange={(e) => setRedeemVerifyCode(e.target.value)}
                           placeholder="Ex : MO-A7K9P2Q4"
-                          className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white text-black border-2 border-black font-mono text-sm font-bold uppercase"
+                          className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-white text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-mono text-base sm:text-[15px] font-semibold uppercase focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
                         />
                       </div>
                     )}
@@ -733,7 +733,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                           (lookupBy !== 'code' && redeemVerifyCode.trim().length < 5)
                         }
                         onClick={executeRedeem}
-                        className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-300 hover:bg-mo-yellow disabled:opacity-40 text-black border-2 border-black font-sans font-black text-xs uppercase cursor-pointer transition-colors"
+                        className="min-h-[44px] px-4 py-2 rounded-[4px] bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 text-white font-sans font-bold text-[13px] uppercase tracking-wider cursor-pointer transition-colors"
                       >
                         Confirmer l'échange
                       </button>
@@ -744,7 +744,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                           setConfirmAction(null);
                           setRedeemVerifyCode('');
                         }}
-                        className="min-h-[44px] px-4 py-2 rounded-xl bg-white hover:bg-rose-100 text-black border-2 border-black font-mono text-xs font-black uppercase cursor-pointer transition-colors"
+                        className="min-h-[44px] px-4 py-2 rounded-[4px] bg-white hover:bg-rose-50 disabled:opacity-50 text-rose-800 border border-rose-300 font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
                       >
                         Annuler
                       </button>
@@ -755,21 +755,21 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
 
               {/* Recent Transactions */}
               {transactions.length > 0 && (
-                <div className="pt-4 border-t-2 border-black/15">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-mono font-black uppercase text-[#333333] mb-2">
-                    <Clock className="w-3.5 h-3.5 text-mo-orange" aria-hidden="true" />
+                <div className="pt-4 border-t border-[#171411]/10">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#625B51] mb-2">
+                    <Clock className="w-3.5 h-3.5 text-[#B8440A]" aria-hidden="true" />
                     <span>Historique ({transactions.length})</span>
                   </span>
-                  <div className="divide-y divide-black/10 rounded-xl bg-[#FFF8E7] border-2 border-black px-3 max-h-48 overflow-y-auto">
+                  <div className="divide-y divide-[#171411]/10 rounded-xl bg-[#FBFAF7] border border-[#171411]/10 px-3.5 max-h-48 overflow-y-auto">
                     {transactions.map((tx) => (
-                      <div key={tx.id} className="py-2 flex items-center justify-between gap-2 text-xs">
-                        <span className="font-bold text-black truncate">
+                      <div key={tx.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
+                        <span className="font-medium text-[#171411] truncate">
                           {tx.note || tx.tx_type}
                         </span>
                         <span
                           dir="ltr"
-                          className={`font-mono font-black shrink-0 ${
-                            tx.points_delta >= 0 ? 'text-emerald-700' : 'text-mo-orange'
+                          className={`font-mono font-bold shrink-0 ${
+                            tx.points_delta >= 0 ? 'text-emerald-700' : 'text-[#B8440A]'
                           }`}
                         >
                           {tx.points_delta >= 0
@@ -783,8 +783,8 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                 </div>
               )}
 
-              <div className="flex items-center gap-2 text-[11px] font-mono text-[#333333]">
-                <Wallet className="w-3.5 h-3.5 text-mo-orange shrink-0" aria-hidden="true" />
+              <div className="flex items-center gap-2 text-xs font-mono text-[#625B51]">
+                <Wallet className="w-4 h-4 text-[#B8440A] shrink-0" aria-hidden="true" />
                 <span>Les points crédités mettent automatiquement à jour la carte Google Wallet si activée.</span>
               </div>
             </section>
