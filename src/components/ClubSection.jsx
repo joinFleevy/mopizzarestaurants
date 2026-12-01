@@ -148,16 +148,20 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
     }
 
     import('qrcode')
-      .then((QRCode) =>
-        QRCode.toDataURL(member.member_code, {
+      .then((mod) => {
+        const qrLib = typeof mod?.toDataURL === 'function' ? mod : mod?.default;
+        if (typeof qrLib?.toDataURL !== 'function') {
+          throw new Error('QRCode generator unavailable');
+        }
+        return qrLib.toDataURL(member.member_code, {
           width: 240,
           margin: 1,
           color: {
             dark: '#171411',
             light: '#FFFFFF'
           }
-        })
-      )
+        });
+      })
       .then((url) => {
         if (!cancelled) setQrDataUrl(url);
       })
@@ -384,8 +388,8 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
       dir={isRtl ? 'rtl' : 'ltr'}
     >
       <div className="max-w-7xl mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-        {/* Left Column: Editorial Pitch OR Inline Join/Lookup Panel */}
-        <div className="lg:col-span-6">
+        {/* Left Column: Editorial Pitch, Inline Join/Lookup OR Active Pass Actions */}
+        <div className={`lg:col-span-6 ${member ? 'order-2 lg:order-1' : ''}`}>
           {!member && !isFormOpen ? (
             <div data-club-editorial-pitch="true" className="space-y-6">
               <h2
@@ -634,10 +638,13 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
               </div>
             </div>
           ) : (
-            /* Guided Active Member Pass & Next Steps */
-            <div className="bg-white text-[#171411] rounded-2xl border border-[#171411]/12 p-5 sm:p-6 shadow-[0_24px_60px_rgba(80,25,5,0.28)] space-y-5">
-              {/* Top Status + Identity Header */}
-              <div className="space-y-2 pb-4 border-b border-[#171411]/10">
+            /* Step 1 (Save Pass First) -> Step 2 (Order & Earn) */
+            <div
+              data-club-actions-card="true"
+              className="bg-white text-[#171411] rounded-2xl border border-[#171411]/12 p-5 sm:p-6 shadow-[0_24px_60px_rgba(80,25,5,0.28)] space-y-5"
+            >
+              {/* Compact Active Status + Headline */}
+              <div className="space-y-2">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-xs font-bold uppercase tracking-wider">
                   <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" aria-hidden="true" />
                   <span>
@@ -648,69 +655,117 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                 </span>
 
                 <h2
-                  className="text-2xl sm:text-3xl font-black text-[#171411] leading-tight pt-0.5 break-words"
+                  className="text-2xl sm:text-3xl font-black uppercase tracking-[-0.02em] text-[#171411] leading-tight pt-0.5"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
-                  {member.full_name}
+                  {clubT.activeHeadline || 'Enregistrez votre carte'}
                 </h2>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                  <span className="font-mono text-sm font-bold text-[#B8440A]" dir="ltr">
-                    {member.member_code}
-                  </span>
-
-                  <button
-                    type="button"
-                    data-club-copy-code="true"
-                    onClick={handleCopyMemberCode}
-                    className="min-h-[44px] px-3 py-1.5 rounded-[4px] bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    {copiedCode ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5 text-[#B8440A] shrink-0" aria-hidden="true" />
-                    )}
-                    <span>{copiedCode ? clubT.copiedCode || 'Copied!' : clubT.copyCodeBtn || 'Copy ID'}</span>
-                  </button>
-                </div>
               </div>
 
-              {/* 3-Step Visual "How To Use Your Pass" Onboarding Box */}
-              <div className="rounded-xl bg-[#FBFAF7] border border-[#171411]/10 p-4 space-y-3">
-                <h3 className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#625B51]">
-                  {clubT.howToTitle || 'How to use your pass'}
-                </h3>
-                <ol className="space-y-3">
-                  {(clubT.steps || []).map((step, idx) => {
-                    const isUnlockedStep = idx === 2 && classicRemaining === 0;
-                    return (
-                      <li key={step.title} className="flex items-start gap-3">
-                        <span
-                          className={`w-6 h-6 rounded-full flex items-center justify-center font-mono text-xs font-bold shrink-0 mt-0.5 ${
-                            isUnlockedStep
-                              ? 'bg-emerald-700 text-white'
-                              : 'bg-[#15110D] text-[#F4BC2E]'
-                          }`}
-                          aria-hidden="true"
-                        >
-                          {idx + 1}
-                        </span>
-                        <div className="min-w-0">
-                          <span className="block font-sans text-sm font-bold text-[#171411] leading-snug">
-                            {step.title}
-                          </span>
-                          <span className="block text-sm text-[#4F483F] leading-snug mt-0.5">
-                            {step.desc}
-                          </span>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-
-              {/* Action Hierarchy: Primary Order CTA + Save Pass Row */}
+              {/* STEP 1 (PRIMARY): Save to Google Wallet / Apple Wallet / QR First */}
               <div className="space-y-2.5">
+                <span className="block text-xs font-extrabold uppercase tracking-[0.1em] text-[#625B51]">
+                  {clubT.step1Label || '1 · Gardez votre carte sur votre téléphone'}
+                </span>
+
+                {googleWalletUrl ? (
+                  <>
+                    <a
+                      href={googleWalletUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-google-wallet-link="true"
+                      onClick={() => trackEvent('club_google_wallet_click', { code: member.member_code })}
+                      className="w-full min-h-[48px] px-4 py-3 rounded-[4px] bg-[#15110D] hover:bg-[#3C372F] text-white font-sans font-bold text-sm uppercase tracking-[0.06em] flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
+                    >
+                      <Wallet className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{clubT.googleWalletBtn}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    </a>
+
+                    <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+                      <button
+                        type="button"
+                        data-apple-wallet-trigger="true"
+                        onClick={() => {
+                          setIsAppleModalOpen(true);
+                          trackEvent('club_apple_preview_click', { code: member.member_code });
+                        }}
+                        className="min-h-[46px] px-2 sm:px-3 py-2.5 rounded-[4px] bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/16 font-sans font-bold text-xs sm:text-[13px] uppercase tracking-[0.02em] sm:tracking-wider flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                      >
+                        <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{clubT.appleWalletShort || 'Apple Wallet'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-club-download-qr="true"
+                        onClick={handleDownloadPass}
+                        disabled={!qrDataUrl}
+                        className="min-h-[46px] px-2 sm:px-3 py-2.5 rounded-[4px] bg-[#FBFAF7] hover:bg-[#F1EEE7] disabled:opacity-50 text-[#171411] border border-[#171411]/16 font-sans font-bold text-xs sm:text-[13px] uppercase tracking-[0.02em] sm:tracking-wider flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                      >
+                        {downloadedQr ? (
+                          <Check className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>
+                          {downloadedQr
+                            ? clubT.downloadedQr || 'QR saved!'
+                            : clubT.downloadQrBtn || 'Save QR'}
+                        </span>
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      data-club-download-qr="true"
+                      onClick={handleDownloadPass}
+                      disabled={!qrDataUrl}
+                      className="w-full min-h-[48px] px-4 py-3 rounded-[4px] bg-[#15110D] hover:bg-[#C4490B] disabled:opacity-50 text-white font-sans font-bold text-sm uppercase tracking-[0.06em] flex items-center justify-center gap-2 whitespace-nowrap transition-colors cursor-pointer"
+                    >
+                      {downloadedQr ? (
+                        <Check className="w-4 h-4 text-[#F4BC2E] shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>
+                        {downloadedQr
+                          ? clubT.downloadedQr || 'QR saved!'
+                          : clubT.downloadQrBtn || 'Save QR'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-apple-wallet-trigger="true"
+                      onClick={() => {
+                        setIsAppleModalOpen(true);
+                        trackEvent('club_apple_preview_click', { code: member.member_code });
+                      }}
+                      className="w-full min-h-[46px] px-4 py-2.5 rounded-[4px] bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/16 font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
+                    >
+                      <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{clubT.appleWalletShort || 'Apple Wallet'}</span>
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {/* STEP 2 (SECONDARY): Then Order & Earn Points */}
+              <div className="pt-4 border-t border-[#171411]/10 space-y-3">
+                <div className="space-y-1">
+                  <span className="block text-xs font-extrabold uppercase tracking-[0.1em] text-[#625B51]">
+                    {clubT.step2Label || '2 · Commandez et cumulez'}
+                  </span>
+                  <p className="text-sm text-[#4F483F] leading-snug">
+                    {clubT.earnSummary ||
+                      '1 DA = 1 pt en caisse ou en ligne · Pizza offerte dès 8 000 pts (Classique) ou 14 000 pts (VIP).'}
+                  </p>
+                </div>
+
                 <button
                   type="button"
                   data-club-order-cta="true"
@@ -721,61 +776,6 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                   <span>{clubT.orderEarnCta || 'Order & earn points'}</span>
                   <ArrowIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
-
-                {googleWalletUrl ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <a
-                      href={googleWalletUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-google-wallet-link="true"
-                      onClick={() => trackEvent('club_google_wallet_click', { code: member.member_code })}
-                      className="min-h-[48px] px-4 py-2.5 rounded-[4px] bg-[#15110D] hover:bg-[#3C372F] text-white font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
-                    >
-                      <Wallet className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>{clubT.googleWalletBtn}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    </a>
-
-                    <button
-                      type="button"
-                      data-club-download-qr="true"
-                      onClick={handleDownloadPass}
-                      disabled={!qrDataUrl}
-                      className="min-h-[48px] px-4 py-2.5 rounded-[4px] bg-white hover:bg-[#F1EEE7] disabled:opacity-50 text-[#171411] border border-[#171411]/16 font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                    >
-                      {downloadedQr ? (
-                        <Check className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-                      ) : (
-                        <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      )}
-                      <span>
-                        {downloadedQr
-                          ? clubT.downloadedQr || 'QR saved!'
-                          : clubT.downloadQrBtn || 'Save QR image'}
-                      </span>
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    data-club-download-qr="true"
-                    onClick={handleDownloadPass}
-                    disabled={!qrDataUrl}
-                    className="w-full min-h-[48px] px-4 py-2.5 rounded-[4px] bg-[#15110D] hover:bg-[#C4490B] disabled:opacity-50 text-white font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                  >
-                    {downloadedQr ? (
-                      <Check className="w-4 h-4 text-[#F4BC2E] shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>
-                      {downloadedQr
-                        ? clubT.downloadedQr || 'QR saved!'
-                        : clubT.downloadQrBtn || 'Save QR image'}
-                    </span>
-                  </button>
-                )}
               </div>
 
               {/* Progressive Disclosure Activity Accordion */}
@@ -829,36 +829,16 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                   </div>
                 )}
               </div>
-
-              {/* Quiet Footer Utility Row */}
-              <div className="pt-3 border-t border-[#171411]/10 flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => fetchMemberByQuery(member.member_code, true)}
-                  disabled={isRefreshing}
-                  className="min-h-[44px] px-2 text-[13px] font-semibold text-[#4F483F] hover:text-[#171411] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                >
-                  <RefreshCw
-                    className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
-                    aria-hidden="true"
-                  />
-                  <span>{clubT.refreshBtn}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleSwitchMember}
-                  className="min-h-[44px] px-2 text-[13px] font-semibold text-[#4F483F] hover:text-[#171411] underline underline-offset-4 cursor-pointer transition-colors"
-                >
-                  {clubT.switchAccount}
-                </button>
-              </div>
             </div>
           )}
         </div>
 
-        {/* Right Column: Smashy-Inspired Layered Card Mockup / Live Pass */}
-        <div className="lg:col-span-6 flex items-center justify-center relative pt-8 pb-4">
+        {/* Right Column: Official Digital Loyalty Pass */}
+        <div
+          className={`lg:col-span-6 flex items-center justify-center relative ${
+            member ? 'order-1 lg:order-2' : 'pt-8 pb-4'
+          }`}
+        >
           {/* Decorative Tilted Charcoal Card Peeking Cleanly Above-Start */}
           {!member && (
             <div
@@ -875,7 +855,10 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
           )}
 
           {/* Primary Clean White Digital Wallet Pass Card */}
-          <div className="relative z-10 w-full max-w-md rounded-2xl bg-white text-[#171411] border border-white/20 shadow-[0_28px_64px_rgba(65,18,4,0.36)] overflow-hidden">
+          <div
+            data-club-pass-card="true"
+            className="relative z-10 w-full max-w-md rounded-2xl bg-white text-[#171411] border border-white/20 shadow-[0_28px_64px_rgba(65,18,4,0.36)] overflow-hidden"
+          >
             {/* Pass Top Strip */}
             <div className="px-5 py-4 border-b border-[#171411]/10 flex items-center justify-between gap-3 bg-[#FBFAF7]">
               <div className="flex items-center gap-2.5">
@@ -930,9 +913,28 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                     <span className="block font-sans text-base font-bold text-[#171411] truncate">
                       {displayMemberName}
                     </span>
-                    <span className="font-mono text-sm font-semibold text-[#B8440A]" dir="ltr">
-                      {displayMemberCode}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                      <span className="font-mono text-sm font-semibold text-[#B8440A]" dir="ltr">
+                        {displayMemberCode}
+                      </span>
+                      {member && (
+                        <button
+                          type="button"
+                          data-club-copy-code="true"
+                          onClick={handleCopyMemberCode}
+                          className="min-h-[44px] px-2.5 py-1 rounded-[4px] bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/14 font-sans text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          {copiedCode ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5 text-[#B8440A] shrink-0" aria-hidden="true" />
+                          )}
+                          <span>
+                            {copiedCode ? clubT.copiedCode || 'Copied!' : clubT.copyCodeBtn || 'Copy ID'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
                     {member && (
                       <span className="block font-mono text-xs text-[#625B51] mt-0.5">
                         {clubT.visitsLabel}: {member.visits_count}
@@ -1013,19 +1015,26 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
               </div>
 
               {member ? (
-                <div className="pt-2 border-t border-[#171411]/8 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm text-[#4F483F]">
-                  <span>{clubT.activePassHint}</span>
+                <div className="pt-3 border-t border-[#171411]/10 flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
-                    data-apple-wallet-trigger="true"
-                    onClick={() => {
-                      setIsAppleModalOpen(true);
-                      trackEvent('club_apple_preview_click', { code: member.member_code });
-                    }}
-                    className="min-h-[44px] inline-flex items-center gap-1.5 text-[#171411] hover:text-[#B8440A] font-sans font-bold underline underline-offset-4 cursor-pointer shrink-0 self-start sm:self-auto"
+                    onClick={() => fetchMemberByQuery(member.member_code, true)}
+                    disabled={isRefreshing}
+                    className="min-h-[44px] px-2 text-[13px] font-semibold text-[#4F483F] hover:text-[#171411] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
-                    <Smartphone className="w-4 h-4" aria-hidden="true" />
-                    <span>{clubT.appleWalletBtn}</span>
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span>{clubT.refreshBtn}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSwitchMember}
+                    className="min-h-[44px] px-2 text-[13px] font-semibold text-[#4F483F] hover:text-[#171411] underline underline-offset-4 cursor-pointer transition-colors"
+                  >
+                    {clubT.switchAccount}
                   </button>
                 </div>
               ) : (
@@ -1158,10 +1167,30 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
 
             <p className="text-sm text-[#3C372F] leading-relaxed">{clubT.appleModalDesc}</p>
 
+            {member && qrDataUrl && (
+              <button
+                type="button"
+                data-apple-modal-download-qr="true"
+                onClick={handleDownloadPass}
+                className="w-full min-h-[46px] rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] text-white font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              >
+                {downloadedQr ? (
+                  <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                )}
+                <span>
+                  {downloadedQr
+                    ? clubT.downloadedQr || 'QR saved!'
+                    : clubT.downloadQrBtn || 'Save QR'}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setIsAppleModalOpen(false)}
-              className="w-full min-h-[44px] rounded-[4px] bg-[#171411] hover:bg-[#C4490B] text-white font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              className="w-full min-h-[44px] rounded-[4px] bg-[#171411] hover:bg-[#3C372F] text-white font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
               <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{clubT.appleModalClose}</span>

@@ -349,6 +349,11 @@ export const locales = {
       },
       activeBadge: "Pass active",
       rewardReadyBadge: "Free pizza ready!",
+      activeHeadline: "Save your pass first",
+      step1Label: "1 · Save to your phone",
+      step2Label: "2 · Order & earn points",
+      earnSummary: "1 DA = 1 pt in store or online · Free pizza at 8,000 pts (Classic) or 14,000 pts (VIP).",
+      appleWalletShort: "Apple Wallet",
       howToTitle: "How to use your pass",
       steps: [
         {
@@ -365,7 +370,7 @@ export const locales = {
         }
       ],
       orderEarnCta: "Order & earn points",
-      downloadQrBtn: "Save QR image",
+      downloadQrBtn: "Save QR",
       downloadedQr: "QR saved!",
       copyCodeBtn: "Copy ID",
       copiedCode: "Copied!",
@@ -770,6 +775,11 @@ export const locales = {
       },
       activeBadge: "البطاقة مفعّلة",
       rewardReadyBadge: "بيتزا مجانية جاهزة!",
+      activeHeadline: "احفظ بطاقتك أولاً",
+      step1Label: "1 · احفظها في هاتفك",
+      step2Label: "2 · اطلب واكسب النقاط",
+      earnSummary: "1 دج = 1 نقطة في المطعم أو أونلاين · بيتزا مجانية عند 8,000 نقطة (كلاسيك) أو 14,000 نقطة (VIP).",
+      appleWalletShort: "Apple Wallet",
       howToTitle: "كيف تستخدم بطاقتك",
       steps: [
         {
@@ -785,8 +795,8 @@ export const locales = {
           desc: "عند 8,000 نقطة (كلاسيك) أو 14,000 نقطة (VIP)، أظهر الرمز في أي فرع."
         }
       ],
-      orderEarnCta: "اطلب الآن واجمع النقاط",
-      downloadQrBtn: "حفظ صورة QR",
+      orderEarnCta: "اطلب واكسب النقاط",
+      downloadQrBtn: "تحميل QR",
       downloadedQr: "تم الحفظ!",
       copyCodeBtn: "نسخ الرمز",
       copiedCode: "تم النسخ!",
@@ -1191,6 +1201,11 @@ export const locales = {
       },
       activeBadge: "Carte active",
       rewardReadyBadge: "Pizza offerte prête !",
+      activeHeadline: "Enregistrez votre carte",
+      step1Label: "1 · Gardez votre carte sur votre téléphone",
+      step2Label: "2 · Commandez et cumulez",
+      earnSummary: "1 DA = 1 pt en caisse ou en ligne · Pizza offerte dès 8 000 pts (Classique) ou 14 000 pts (VIP).",
+      appleWalletShort: "Apple Wallet",
       howToTitle: "Comment utiliser votre carte",
       steps: [
         {
@@ -1206,8 +1221,8 @@ export const locales = {
           desc: "Dès 8 000 pts (Classique) ou 14 000 pts (VIP), présentez votre QR en agence."
         }
       ],
-      orderEarnCta: "Commander et cumuler des points",
-      downloadQrBtn: "Télécharger le QR",
+      orderEarnCta: "Commander et cumuler",
+      downloadQrBtn: "Télécharger QR",
       downloadedQr: "QR enregistré !",
       copyCodeBtn: "Copier",
       copiedCode: "Copié !",
