@@ -1,23 +1,17 @@
 ---
-import '../components/index.css';
-import { StaffScanner } from '../components/StaffScanner.jsx';
 ---
 
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@400;600;700;900&family=Cairo:wght@400;600;700;900&display=swap"
-      rel="stylesheet"
-    />
-    <title>MO CLUB Staff | Caisse MO PIZZA</title>
+    <meta http-equiv="refresh" content="0;url=/admin" />
+    <title>Redirection vers MO PIZZA Dispatch...</title>
+    <script is:inline>
+      window.location.replace('/admin');
+    </script>
   </head>
   <body>
-    <StaffScanner client:load />
+    <p>Redirection vers <a href="/admin">/admin</a>...</p>
   </body>
 </html>

@@ -239,6 +239,44 @@ export const locales = {
         redeem: "Reward Redeemed",
         adjust: "Adjustment"
       }
+    },
+    orderFlow: {
+      sectionTitle: "Delivery Details",
+      locateMe: "Auto-locate branch",
+      locating: "Locating...",
+      locatedPrefix: "Nearest branch:",
+      locationError: "Unable to detect your location. Please pick your branch manually.",
+      nameLabel: "Full Name",
+      namePlaceholder: "Ex: Amine Benali",
+      phoneLabel: "Phone (05/06/07...)",
+      phonePlaceholder: "05XX XX XX XX",
+      addressLabel: "Neighborhood / Short Address",
+      addressPlaceholder: "Ex: Akid Lotfi, near the mosque",
+      noteLabel: "Delivery note (optional)",
+      notePlaceholder: "Floor, building, gate code...",
+      clubOptIn: "Earn MO CLUB points (+150 welcome pts if new)",
+      primaryOrderBtn: "Order",
+      orCallPrefix: "Or call directly:",
+      confirmTitle: "Confirm Your Order",
+      confirmSubtitle: "Our branch team will call you in moments to confirm and start baking.",
+      confirmBranch: "Branch",
+      confirmAddress: "Address",
+      confirmClub: "MO CLUB Points",
+      confirmBtn: "Confirm & Send Order",
+      sendingBtn: "Sending...",
+      editBtn: "Edit",
+      invalidName: "Enter your full name (min 2 chars).",
+      invalidPhone: "Enter a valid Algerian number (05/06/07...).",
+      invalidAddress: "Enter your neighborhood or short address.",
+      trackerTitle: "Order",
+      trackerNewOrder: "Place another order",
+      statuses: {
+        pending: "Waiting for branch confirmation call",
+        calling: "Our branch team is calling you now!",
+        accepted: "Order accepted — in the oven & on the way",
+        completed: "Delivered & paid",
+        rejected: "Order cancelled"
+      }
     }
   },
   ar: {
@@ -481,6 +519,44 @@ export const locales = {
         redeem: "استبدال هدية",
         adjust: "تعديل"
       }
+    },
+    orderFlow: {
+      sectionTitle: "معلومات التوصيل",
+      locateMe: "تحديد أقرب فرع",
+      locating: "جاري التحديد...",
+      locatedPrefix: "أقرب فرع لك:",
+      locationError: "تعذر تحديد موقعك. يرجى اختيار الفرع يدوياً.",
+      nameLabel: "الاسم الكامل",
+      namePlaceholder: "مثال: أمين بن علي",
+      phoneLabel: "الهاتف (05/06/07...)",
+      phonePlaceholder: "05XX XX XX XX",
+      addressLabel: "الحي / العنوان المختصر",
+      addressPlaceholder: "مثال: عقيد لطفي، قرب المسجد",
+      noteLabel: "ملاحظة للموزع (اختياري)",
+      notePlaceholder: "الطابق، العمارة...",
+      clubOptIn: "اجمع نقاط MO CLUB (+150 نقطة هدية للمسجلين الجدد)",
+      primaryOrderBtn: "اطلب الآن",
+      orCallPrefix: "أو اتصل مباشرة:",
+      confirmTitle: "تأكيد إرسال الطلب",
+      confirmSubtitle: "سيتصل بك فريق الفرع خلال لحظات لتأكيد الطلب والبدء في التحضير.",
+      confirmBranch: "الفرع",
+      confirmAddress: "العنوان",
+      confirmClub: "نقاط MO CLUB",
+      confirmBtn: "تأكيد وإرسال الطلب",
+      sendingBtn: "جاري الإرسال...",
+      editBtn: "تعديل",
+      invalidName: "يرجى إدخال الاسم الكامل.",
+      invalidPhone: "يرجى إدخال رقم جزائري صحيح (05/06/07).",
+      invalidAddress: "يرجى كتابة الحي أو العنوان المختصر.",
+      trackerTitle: "طلب رقم",
+      trackerNewOrder: "إجراء طلب جديد",
+      statuses: {
+        pending: "في انتظار مكالمة التأكيد من الفرع",
+        calling: "فريق الفرع يتصل بك الآن!",
+        accepted: "تم قبول الطلب — جاري التحضير والتوصيل",
+        completed: "تم التوصيل والدفع بنجاح",
+        rejected: "تم إلغاء الطلب"
+      }
     }
   },
   fr: {
@@ -722,6 +798,44 @@ export const locales = {
         earn: "Achat en agence",
         redeem: "Récompense offerte",
         adjust: "Ajustement"
+      }
+    },
+    orderFlow: {
+      sectionTitle: "Coordonnées de livraison",
+      locateMe: "Agence proche",
+      locating: "Localisation...",
+      locatedPrefix: "Agence la plus proche :",
+      locationError: "Localisation impossible. Choisissez votre agence manuellement.",
+      nameLabel: "Nom Complet",
+      namePlaceholder: "Ex : Amine Benali",
+      phoneLabel: "Téléphone (05/06/07...)",
+      phonePlaceholder: "05XX XX XX XX",
+      addressLabel: "Quartier / Adresse courte",
+      addressPlaceholder: "Ex : Akid Lotfi, près de la mosquée",
+      noteLabel: "Note livreur (optionnel)",
+      notePlaceholder: "Étage, bâtiment, repère...",
+      clubOptIn: "Cumuler mes points MO CLUB (+150 pts si nouveau)",
+      primaryOrderBtn: "Commander",
+      orCallPrefix: "Ou appeler directement :",
+      confirmTitle: "Confirmer la commande",
+      confirmSubtitle: "Notre équipe vous appelle dans quelques instants pour confirmer et lancer la cuisson.",
+      confirmBranch: "Agence",
+      confirmAddress: "Adresse",
+      confirmClub: "Points MO CLUB",
+      confirmBtn: "Confirmer l'envoi",
+      sendingBtn: "Envoi...",
+      editBtn: "Modifier",
+      invalidName: "Veuillez saisir votre nom complet (min 2 caractères).",
+      invalidPhone: "Numéro algérien invalide (05XX / 06XX / 07XX).",
+      invalidAddress: "Veuillez saisir votre quartier ou adresse courte.",
+      trackerTitle: "Commande",
+      trackerNewOrder: "Passer une autre commande",
+      statuses: {
+        pending: "En attente d'appel de l'agence",
+        calling: "L'équipe vous appelle en ce moment !",
+        accepted: "Acceptée ! En préparation pour livraison",
+        completed: "Livrée et payée",
+        rejected: "Commande annulée"
       }
     }
   }

@@ -10,6 +10,7 @@ import {
   normalizeBranchId
 } from '../../../../lib/supabaseAdmin';
 import { syncGoogleWalletPoints } from '../../../../lib/googleWallet';
+import { enforceBranchScope, getStaffSessionFromRequest } from '../../../../lib/staffAuth';
 
 export const prerender = false;
 
@@ -26,6 +27,7 @@ function verifyStaffPin(candidate: string): boolean {
 export const POST: APIRoute = async ({ request }) => {
   let body: {
     pin?: unknown;
+    useSession?: unknown;
     action?: unknown;
     query?: unknown;
     memberId?: unknown;
@@ -44,14 +46,18 @@ export const POST: APIRoute = async ({ request }) => {
     });
   }
 
+  const session = getStaffSessionFromRequest(request);
   const suppliedPin =
     typeof body.pin === 'string' && body.pin.trim()
       ? body.pin
       : request.headers.get('x-staff-pin') || '';
 
-  if (!verifyStaffPin(suppliedPin)) {
+  const hasValidSession = Boolean(session);
+  const hasValidPin = Boolean(suppliedPin) && verifyStaffPin(suppliedPin);
+
+  if (!hasValidSession && !hasValidPin) {
     return new Response(
-      JSON.stringify({ error: 'PIN caissier invalide.', code: 'INVALID_PIN' }),
+      JSON.stringify({ error: 'Accès caisse refusé.', code: 'INVALID_PIN' }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }
     );
   }
@@ -67,9 +73,10 @@ export const POST: APIRoute = async ({ request }) => {
 
   const query = typeof body.query === 'string' ? body.query.trim() : '';
   const memberId = typeof body.memberId === 'string' ? body.memberId.trim() : '';
-  const branchId = normalizeBranchId(
-    typeof body.branchId === 'string' ? body.branchId : undefined
-  );
+  const requestedBranch = typeof body.branchId === 'string' ? body.branchId : undefined;
+  const branchId = session
+    ? normalizeBranchId(enforceBranchScope(session, requestedBranch) || requestedBranch)
+    : normalizeBranchId(requestedBranch);
   const note =
     typeof body.note === 'string' && body.note.trim()
       ? body.note.trim().slice(0, 120)

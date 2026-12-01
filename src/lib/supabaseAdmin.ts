@@ -80,7 +80,7 @@ export function generateMemberCode(): string {
   return `MO-${randomInt(100000, 1000000)}`;
 }
 
-function getSupabaseConfig(): { url: string; secretKey: string } {
+export function getSupabaseConfig(): { url: string; secretKey: string } {
   const url = getServerEnv('SUPABASE_URL').replace(/\/+$/, '');
   const secretKey = getServerEnv('SUPABASE_SERVICE_ROLE_KEY').trim();
   if (!url || !secretKey) {
@@ -152,6 +152,26 @@ function mapSupabaseFailure(res: Response, body: ParsedPgError): SupabaseAdminEr
     return new SupabaseAdminError('MEMBER_NOT_FOUND', 'Member not found.', 404);
   }
 
+  if (msg.includes('ORDER_NOT_FOUND')) {
+    return new SupabaseAdminError('ORDER_NOT_FOUND', 'Order not found.', 404);
+  }
+
+  if (msg.includes('BRANCH_FORBIDDEN')) {
+    return new SupabaseAdminError(
+      'BRANCH_FORBIDDEN',
+      'Vous ne pouvez gérer que les commandes de votre agence.',
+      403
+    );
+  }
+
+  if (msg.includes('INVALID_TRANSITION')) {
+    return new SupabaseAdminError(
+      'INVALID_TRANSITION',
+      'Cette commande a déjà été mise à jour.',
+      409
+    );
+  }
+
   if (pgCode === '23505') {
     return new SupabaseAdminError('UNIQUE_CONFLICT', msg, 409);
   }
@@ -159,7 +179,7 @@ function mapSupabaseFailure(res: Response, body: ParsedPgError): SupabaseAdminEr
   return new SupabaseAdminError(pgCode || 'SUPABASE_ERROR', msg, res.status || 500);
 }
 
-async function supabaseRest<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function supabaseRest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const { url } = getSupabaseConfig();
   const res = await fetch(`${url}/rest/v1/${path}`, {
     ...init,

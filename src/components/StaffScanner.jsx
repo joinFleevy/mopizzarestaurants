@@ -19,10 +19,10 @@ const SESSION_PIN_KEY = 'mopizza_staff_pin';
 const SESSION_BRANCH_KEY = 'mopizza_staff_branch';
 const QUICK_AMOUNTS = [750, 1200, 1600, 2500];
 
-export const StaffScanner = () => {
+export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => {
   const [pin, setPin] = useState('');
-  const [branchId, setBranchId] = useState('oran');
-  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [branchId, setBranchId] = useState(lockedBranchId || 'oran');
+  const [isUnlocked, setIsUnlocked] = useState(Boolean(sessionMode));
   const [isVerifying, setIsVerifying] = useState(false);
 
   const [lookupQuery, setLookupQuery] = useState('');
@@ -57,6 +57,16 @@ export const StaffScanner = () => {
   };
 
   useEffect(() => {
+    if (lockedBranchId && branchesInfo.some((b) => b.id === lockedBranchId)) {
+      setBranchId(lockedBranchId);
+    }
+  }, [lockedBranchId]);
+
+  useEffect(() => {
+    if (sessionMode) {
+      setIsUnlocked(true);
+      return () => stopScanner();
+    }
     try {
       const savedBranch = sessionStorage.getItem(SESSION_BRANCH_KEY);
       if (savedBranch && branchesInfo.some((b) => b.id === savedBranch)) {
@@ -74,7 +84,7 @@ export const StaffScanner = () => {
     return () => {
       stopScanner();
     };
-  }, []);
+  }, [sessionMode]);
 
   const verifyPinRequest = async (candidatePin, silent = false) => {
     if (!candidatePin.trim()) return;
@@ -158,14 +168,14 @@ export const StaffScanner = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'lookup',
-          pin,
+          ...(sessionMode ? { useSession: true } : { pin }),
           query: cleaned,
-          branchId
+          branchId: lockedBranchId || branchId
         })
       });
       const data = await res.json();
       if (!res.ok) {
-        if (res.status === 401) {
+        if (res.status === 401 && !sessionMode) {
           handleLock();
         }
         setErrorMsg(data.error || 'Membre introuvable.');
@@ -284,15 +294,15 @@ export const StaffScanner = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'earn',
-          pin,
+          ...(sessionMode ? { useSession: true } : { pin }),
           memberId: member.id,
           amountDzd: numericAmount,
-          branchId
+          branchId: lockedBranchId || branchId
         })
       });
       const data = await res.json();
       if (!res.ok) {
-        if (res.status === 401) handleLock();
+        if (res.status === 401 && !sessionMode) handleLock();
         setErrorMsg(data.error || 'Crédit impossible.');
         return;
       }
@@ -322,15 +332,15 @@ export const StaffScanner = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'redeem',
-          pin,
+          ...(sessionMode ? { useSession: true } : { pin }),
           memberId: member.id,
           rewardType,
-          branchId
+          branchId: lockedBranchId || branchId
         })
       });
       const data = await res.json();
       if (!res.ok) {
-        if (res.status === 401) handleLock();
+        if (res.status === 401 && !sessionMode) handleLock();
         setErrorMsg(data.error || 'Échange impossible.');
         return;
       }
@@ -353,41 +363,43 @@ export const StaffScanner = () => {
   const activeBranchName = branchesInfo.find((b) => b.id === branchId)?.name || branchId;
 
   return (
-    <div className="min-h-screen bg-[#FFFDF5] text-[#111111] font-sans">
-      {/* Top Staff Header */}
-      <header className="bg-[#111111] text-[#FFFDF5] border-b-3 border-black px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <a
-            href="/"
-            className="w-11 h-11 rounded-xl bg-white hover:bg-mo-yellow text-black border-2 border-black flex items-center justify-center shrink-0 transition-colors"
-            aria-label="Retour au site"
-            title="Retour au site"
-          >
-            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-          </a>
-          <div className="min-w-0">
-            <h1 className="font-display uppercase text-2xl sm:text-3xl leading-none text-mo-yellow truncate">
-              MO CLUB CAISSE
-            </h1>
-            <span className="block font-mono text-[11px] font-bold text-[#FFFDF5]/80 truncate">
-              {activeBranchName}
-            </span>
+    <div className={sessionMode ? 'text-[#111111] font-sans' : 'min-h-screen bg-[#FFFDF5] text-[#111111] font-sans'}>
+      {/* Top Staff Header (hidden when embedded in AdminDashboard) */}
+      {!sessionMode && (
+        <header className="bg-[#111111] text-[#FFFDF5] border-b-3 border-black px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <a
+              href="/"
+              className="w-11 h-11 rounded-xl bg-white hover:bg-mo-yellow text-black border-2 border-black flex items-center justify-center shrink-0 transition-colors"
+              aria-label="Retour au site"
+              title="Retour au site"
+            >
+              <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+            </a>
+            <div className="min-w-0">
+              <h1 className="font-display uppercase text-2xl sm:text-3xl leading-none text-mo-yellow truncate">
+                MO CLUB CAISSE
+              </h1>
+              <span className="block font-mono text-[11px] font-bold text-[#FFFDF5]/80 truncate">
+                {activeBranchName}
+              </span>
+            </div>
           </div>
-        </div>
 
-        {isUnlocked && (
-          <button
-            type="button"
-            onClick={handleLock}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-mo-orange hover:bg-mo-yellow text-black border-2 border-black font-mono text-xs font-black uppercase flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Verrouiller</span>
-          </button>
-        )}
-      </header>
+          {isUnlocked && (
+            <button
+              type="button"
+              onClick={handleLock}
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-mo-orange hover:bg-mo-yellow text-black border-2 border-black font-mono text-xs font-black uppercase flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Verrouiller</span>
+            </button>
+          )}
+        </header>
+      )}
 
-      <main className="max-w-xl mx-auto px-4 py-6 sm:py-10 space-y-5">
+      <main className={sessionMode ? 'max-w-xl mx-auto space-y-5' : 'max-w-xl mx-auto px-4 py-6 sm:py-10 space-y-5'}>
         {!isUnlocked ? (
           /* PIN Gate Screen */
           <section className="rounded-3xl bg-white border-3 border-black p-6 shadow-[6px_6px_0px_#000] space-y-5">
@@ -481,9 +493,10 @@ export const StaffScanner = () => {
                   </label>
                   <select
                     id="staff-branch-active"
-                    value={branchId}
+                    value={lockedBranchId || branchId}
+                    disabled={Boolean(lockedBranchId)}
                     onChange={(e) => handleBranchChange(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#FFF8E7] text-black border-2 border-black font-sans text-xs font-black cursor-pointer"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#FFF8E7] disabled:opacity-80 text-black border-2 border-black font-sans text-xs font-black cursor-pointer disabled:cursor-not-allowed"
                   >
                     {branchesInfo.map((b) => (
                       <option key={b.id} value={b.id}>
