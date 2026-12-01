@@ -3,6 +3,7 @@
     {
       "id": "margarita",
       "name": "MARGARITA",
+      "name_ar": "مارغريتا",
       "price": "450 DA",
       "priceNum": 450,
       "category": "pizzas",
@@ -15,6 +16,7 @@
     {
       "id": "vegetariena",
       "name": "VEGETARIENA",
+      "name_ar": "فيجيتاريانا (خضار)",
       "price": "600 DA",
       "priceNum": 600,
       "category": "pizzas",
@@ -27,6 +29,7 @@
     {
       "id": "napolitana",
       "name": "NAPOLITANA",
+      "name_ar": "نابوليتانا",
       "price": "600 DA",
       "priceNum": 600,
       "category": "pizzas",
@@ -39,6 +42,7 @@
     {
       "id": "thon",
       "name": "THON",
+      "name_ar": "بيتزا تونة",
       "price": "700 DA",
       "priceNum": 700,
       "category": "pizzas",
@@ -51,6 +55,7 @@
     {
       "id": "champignon_paris",
       "name": "CHAMPIGNON PARIS",
+      "name_ar": "شومبينيون باريس",
       "price": "700 DA",
       "priceNum": 700,
       "category": "pizzas",
@@ -63,6 +68,7 @@
     {
       "id": "oranaise",
       "name": "ORANAISE",
+      "name_ar": "وهرانية (مرقاز)",
       "price": "750 DA",
       "priceNum": 750,
       "category": "pizzas",
@@ -76,6 +82,7 @@
     {
       "id": "chili",
       "name": "CHILI",
+      "name_ar": "تشيلي (مكسيكية)",
       "price": "800 DA",
       "priceNum": 800,
       "category": "pizzas",
@@ -88,6 +95,7 @@
     {
       "id": "poulet_tandori",
       "name": "POULET TANDORI",
+      "name_ar": "دجاج تندوري",
       "price": "800 DA",
       "priceNum": 800,
       "category": "pizzas",
@@ -100,6 +108,7 @@
     {
       "id": "forestiere",
       "name": "FORESTIERE",
+      "name_ar": "فوريستيير",
       "price": "800 DA",
       "priceNum": 800,
       "category": "pizzas",
@@ -112,6 +121,7 @@
     {
       "id": "poulet_fume",
       "name": "POULET FUME",
+      "name_ar": "دجاج مدخن",
       "price": "800 DA",
       "priceNum": 800,
       "category": "pizzas",
@@ -124,6 +134,7 @@
     {
       "id": "viande_roquefort",
       "name": "Viande Roquefort Creme",
+      "name_ar": "لحم مفروم وروكفور",
       "price": "850 DA",
       "priceNum": 850,
       "category": "pizzas",
@@ -136,6 +147,7 @@
     {
       "id": "fumato",
       "name": "Fumato",
+      "name_ar": "فوماتو (لحم مدخن)",
       "price": "900 DA",
       "priceNum": 900,
       "category": "pizzas",
@@ -148,6 +160,7 @@
     {
       "id": "poulet_roquefort",
       "name": "POULET ROQUEFORT",
+      "name_ar": "دجاج وروكفور",
       "price": "900 DA",
       "priceNum": 900,
       "category": "pizzas",
@@ -160,6 +173,7 @@
     {
       "id": "chicken_meat",
       "name": "CHICKEN-MEAT",
+      "name_ar": "تشيكن ميت (دجاج ولحم)",
       "price": "900 DA",
       "priceNum": 900,
       "category": "pizzas",
@@ -172,6 +186,7 @@
     {
       "id": "funghi_meat",
       "name": "FUNGHI-MEAT",
+      "name_ar": "فونغي ميت (فطر ولحم)",
       "price": "900 DA",
       "priceNum": 900,
       "category": "pizzas",
@@ -186,6 +201,7 @@
     {
       "id": "quattro_fromagi",
       "name": "QUATTRO FROMAGI",
+      "name_ar": "كواترو فروماجي (4 أجبان)",
       "price": "1200 DA",
       "priceNum": 1200,
       "category": "pizzas",
@@ -198,6 +214,7 @@
     {
       "id": "saumon_fume",
       "name": "SAUMON FUME",
+      "name_ar": "سلمون مدخن",
       "price": "1400 DA",
       "priceNum": 1400,
       "category": "pizzas",
@@ -210,6 +227,7 @@
     {
       "id": "fruits_di_mare",
       "name": "FRUITS DI MARE",
+      "name_ar": "فواكه البحر",
       "price": "1500 DA",
       "priceNum": 1500,
       "category": "pizzas",
@@ -223,6 +241,7 @@
     {
       "id": "mo_pizza",
       "name": "MO PIZZA",
+      "name_ar": "MO PIZZA (الخاصة)",
       "price": "1600 DA",
       "priceNum": 1600,
       "category": "pizzas",
@@ -238,6 +257,7 @@
     {
       "id": "loaded_fries",
       "name": "Loaded Cheese Fries",
+      "name_ar": "بطاطا بالجبن الذائب",
       "price": "350 DA",
       "priceNum": 350,
       "category": "sides",
@@ -251,6 +271,7 @@
     {
       "id": "crispy_tenders",
       "name": "Crispy Tenders (4 pcs)",
+      "name_ar": "تندرز دجاج مقرمش (4 قطع)",
       "price": "450 DA",
       "priceNum": 450,
       "category": "sides",
@@ -263,6 +284,7 @@
     {
       "id": "buffalo_wings",
       "name": "Spicy Buffalo Wings (6 pcs)",
+      "name_ar": "أجنحة بافالو حارة (6 قطع)",
       "price": "500 DA",
       "priceNum": 500,
       "category": "sides",
@@ -275,6 +297,7 @@
     {
       "id": "cheesy_sticks",
       "name": "Mozzarella Sticks (4 pcs)",
+      "name_ar": "أصابع الموزاريلا (4 قطع)",
       "price": "300 DA",
       "priceNum": 300,
       "category": "sides",
@@ -289,6 +312,7 @@
     {
       "id": "mojito_fraise",
       "name": "Mojito Fraise Maison",
+      "name_ar": "موهيتو فراولة منزلي",
       "price": "250 DA",
       "priceNum": 250,
       "category": "drinks",
@@ -301,6 +325,7 @@
     {
       "id": "orange_juice",
       "name": "Jus d'Orange Pressé",
+      "name_ar": "عصير برتقال طبيعي",
       "price": "200 DA",
       "priceNum": 200,
       "category": "drinks",
@@ -313,6 +338,7 @@
     {
       "id": "soda_canette",
       "name": "Canette Fraîche 33cl",
+      "name_ar": "مشروب غازي 33 سل",
       "price": "120 DA",
       "priceNum": 120,
       "category": "drinks",
@@ -325,6 +351,7 @@
     {
       "id": "mineral_water",
       "name": "Eau Minérale 50cl",
+      "name_ar": "ماء معدني 50 سل",
       "price": "50 DA",
       "priceNum": 50,
       "category": "drinks",
@@ -339,6 +366,7 @@
     {
       "id": "tiramisu",
       "name": "Tiramisu Café & Cacao",
+      "name_ar": "تيراميسو قهوة وكاكاو",
       "price": "350 DA",
       "priceNum": 350,
       "category": "desserts",
@@ -351,6 +379,7 @@
     {
       "id": "nutella_pizza",
       "name": "Sweet Pizza Nutella Banane",
+      "name_ar": "بيتزا نوتيلا وموز",
       "price": "600 DA",
       "priceNum": 600,
       "category": "desserts",

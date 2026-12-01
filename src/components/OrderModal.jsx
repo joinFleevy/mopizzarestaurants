@@ -26,6 +26,7 @@ import { useBranchStatus } from '../utils/businessHours.js';
 import { copyTextToClipboard } from '../utils/clipboard.js';
 import { trackEvent } from '../utils/analytics.js';
 import { LOYALTY_CONFIG } from '../lib/loyaltyConfig';
+import { getItemName, getItemDesc, formatPrice, formatPoints } from '../utils/menuLocale.js';
 
 const ORDERED_MODAL_BRANCH_IDS = ['oran', 'kouba', 'sidiyahia', 'batna', 'mostaganem'];
 const PROFILE_STORAGE_KEY = 'mopizza_customer_profile';
@@ -135,11 +136,7 @@ export const OrderModal = ({
   const minOrderRemaining = Math.max(0, LOYALTY_CONFIG.minDeliveryOrderDzd - effectiveTotal);
   const canSubmitDelivery = isBranchOpen && minOrderRemaining === 0;
 
-  const selectedItemDesc = selectedItem
-    ? (lang === 'ar' && selectedItem.desc_ar) ||
-      (lang === 'en' && selectedItem.desc_en) ||
-      selectedItem.desc
-    : '';
+  const selectedItemDesc = selectedItem ? getItemDesc(selectedItem, lang) : '';
 
   useEffect(() => {
     let cancelled = false;
@@ -511,7 +508,7 @@ export const OrderModal = ({
 
       const data = await res.json();
       if (!res.ok) {
-        setFormError(data.error || 'Erreur lors de l’envoi.');
+        setFormError(data.error || flowT.submitError || 'Erreur lors de l’envoi.');
         setStep('form');
         return;
       }
@@ -542,7 +539,7 @@ export const OrderModal = ({
       setTrackedOrder(data);
       setStep('tracker');
     } catch {
-      setFormError('Erreur réseau. Appelez directement l’agence ci-dessous.');
+      setFormError(flowT.networkError || 'Erreur réseau. Appelez directement l’agence ci-dessous.');
       setStep('form');
     } finally {
       setIsSubmitting(false);
@@ -576,38 +573,41 @@ export const OrderModal = ({
       </div>
 
       <div className="flex items-center gap-2.5 overflow-x-auto hide-scrollbar pb-1">
-        {upsellItems.map((item) => (
-          <div
-            key={item.id}
-            className="flex-shrink-0 bg-white border border-[#171411]/12 rounded-xl p-2 flex items-center gap-2.5 min-w-[205px] max-w-[235px]"
-          >
-            <img
-              src={item.image}
-              alt={item.name}
-              className="w-10 h-10 rounded-lg object-cover bg-[#F7F4EE] shrink-0"
-              width="40"
-              height="40"
-            />
-            <div className="min-w-0 flex-1">
-              <h3 className="font-bold uppercase text-sm text-[#171411] truncate leading-tight">
-                {item.name}
-              </h3>
-              <div className="font-mono text-xs font-bold text-[#B8440A]" dir="ltr">
-                {item.price}
-              </div>
-            </div>
-            <button
-              type="button"
-              data-upsell-add={item.id}
-              onClick={() => handleUpsellAdd(item)}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-[4px] bg-[#171411] hover:bg-[#C4490B] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
-              title={`Add ${item.name}`}
-              aria-label={`Add ${item.name}`}
+        {upsellItems.map((item) => {
+          const itemName = getItemName(item, lang);
+          return (
+            <div
+              key={item.id}
+              className="flex-shrink-0 bg-white border border-[#171411]/12 rounded-xl p-2 flex items-center gap-2.5 min-w-[205px] max-w-[235px]"
             >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-        ))}
+              <img
+                src={item.image}
+                alt={itemName}
+                className="w-10 h-10 rounded-lg object-cover bg-[#F7F4EE] shrink-0"
+                width="40"
+                height="40"
+              />
+              <div className="min-w-0 flex-1">
+                <h3 className="font-bold uppercase text-sm text-[#171411] truncate leading-tight">
+                  {itemName}
+                </h3>
+                <div className="font-mono text-xs font-bold text-[#B8440A]" dir={isRtl ? 'rtl' : 'ltr'}>
+                  {formatPrice(item, lang)}
+                </div>
+              </div>
+              <button
+                type="button"
+                data-upsell-add={item.id}
+                onClick={() => handleUpsellAdd(item)}
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-[4px] bg-[#171411] hover:bg-[#C4490B] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                title={`${t.menu?.addShort || 'Ajouter'} ${itemName}`}
+                aria-label={`${t.menu?.addShort || 'Ajouter'} ${itemName}`}
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -682,7 +682,7 @@ export const OrderModal = ({
               {step === 'tracker' && trackedOrder
                 ? `${flowT.trackerTitle} #${trackedOrder.orderCode?.replace(/^MO-/, '')}`
                 : selectedItem
-                ? selectedItem.name
+                ? getItemName(selectedItem, lang)
                 : isCartMode
                 ? t.menu?.orderTray || 'Panier de Commande'
                 : t.menu?.callToOrder || t.mobileBar?.order || 'Commander'}
@@ -760,15 +760,15 @@ export const OrderModal = ({
                         <span>
                           {line.quantity}x {line.name}
                         </span>
-                        <span className="font-mono" dir="ltr">
-                          {(line.priceNum * line.quantity).toLocaleString(numLocale)} DA
+                        <span className="font-mono" dir={isRtl ? 'rtl' : 'ltr'}>
+                          {formatPrice(line.priceNum * line.quantity, lang)}
                         </span>
                       </div>
                     ))}
                   <div className="pt-2 border-t border-[#171411]/10 flex items-center justify-between font-bold text-sm sm:text-base text-[#171411]">
                     <span>{t.menu?.total || 'Total'}</span>
-                    <span className="font-mono text-[#B8440A]" dir="ltr">
-                      {Number(trackedOrder.totalDzd || 0).toLocaleString(numLocale)} DA
+                    <span className="font-mono text-[#B8440A]" dir={isRtl ? 'rtl' : 'ltr'}>
+                      {formatPrice(Number(trackedOrder.totalDzd || 0), lang)}
                     </span>
                   </div>
                 </div>
@@ -777,7 +777,9 @@ export const OrderModal = ({
                   <div className="rounded-xl bg-[#15110D] text-[#F4BC2E] px-4 py-3 flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-2 font-mono text-[13px] font-bold uppercase">
                       <Gift className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>+{trackedOrder.pointsAwarded.toLocaleString(numLocale)} pts MO CLUB</span>
+                      <span>
+                        {formatPoints(trackedOrder.pointsAwarded, lang, { signed: true })} MO CLUB
+                      </span>
                     </span>
                     {trackedOrder.clubMemberCode && (
                       <a
@@ -856,8 +858,8 @@ export const OrderModal = ({
                     <span className="font-mono text-[13px] font-semibold uppercase text-[#625B51]">
                       {t.menu?.total || 'Total'}
                     </span>
-                    <span className="font-mono font-bold text-lg text-[#B8440A]" dir="ltr">
-                      {effectiveTotal.toLocaleString(numLocale)} DA
+                    <span className="font-mono font-bold text-lg text-[#B8440A]" dir={isRtl ? 'rtl' : 'ltr'}>
+                      {formatPrice(effectiveTotal, lang)}
                     </span>
                   </div>
                   {clubOptIn && (
@@ -866,8 +868,8 @@ export const OrderModal = ({
                         <span className="font-mono text-[13px] font-semibold uppercase text-[#625B51]">
                           {flowT.confirmClub}
                         </span>
-                        <span className="font-mono font-bold text-emerald-700" dir="ltr">
-                          +{effectiveTotal.toLocaleString(numLocale)} pts
+                        <span className="font-mono font-bold text-emerald-700" dir={isRtl ? 'rtl' : 'ltr'}>
+                          {formatPoints(effectiveTotal, lang, { signed: true })}
                         </span>
                       </div>
                       <p className="text-xs text-[#625B51]">{flowT.clubInStoreRedeemNote}</p>
@@ -913,8 +915,8 @@ export const OrderModal = ({
                   <div className="flex items-center justify-between mb-2 text-[13px] font-mono text-[#625B51] uppercase font-bold">
                     <span>
                       {cart.length} {itemUnit} •{' '}
-                      <bdi dir="ltr" className="text-[#171411]">
-                        {totalPrice.toLocaleString(numLocale)} DA
+                      <bdi dir={isRtl ? 'rtl' : 'ltr'} className="text-[#171411]">
+                        {formatPrice(totalPrice, lang)}
                       </bdi>
                     </span>
                     <button
@@ -931,22 +933,23 @@ export const OrderModal = ({
                     {cart.map((entry) => {
                       const unitPrice = entry.item.priceNum || 0;
                       const lineTotal = unitPrice * entry.quantity;
+                      const entryName = getItemName(entry.item, lang);
                       return (
                         <div key={entry.item.id} className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2.5">
                           <div className="flex items-center gap-2.5 min-w-0 flex-1">
                             <img
                               src={entry.item.image || '/images/menu/margarita.webp'}
-                              alt={entry.item.name}
+                              alt={entryName}
                               className="w-10 h-10 rounded-lg object-cover shrink-0 bg-[#F7F4EE]"
                             />
                             <div className="min-w-0 flex-1">
                               <h3 className="font-bold uppercase text-sm text-[#171411] truncate">
-                                {entry.item.name}
+                                {entryName}
                               </h3>
-                              <div className="font-mono text-xs font-bold text-[#B8440A] tabular-nums" dir="ltr">
-                                {lineTotal.toLocaleString(numLocale)} DA
+                              <div className="font-mono text-xs font-bold text-[#B8440A] tabular-nums" dir={isRtl ? 'rtl' : 'ltr'}>
+                                {formatPrice(lineTotal, lang)}
                                 {entry.quantity > 1 && (
-                                  <span className="text-[#625B51] font-medium ms-1.5">
+                                  <span className="text-[#625B51] font-medium ms-1.5" dir="ltr">
                                     ({entry.quantity} × {unitPrice.toLocaleString(numLocale)})
                                   </span>
                                 )}
@@ -987,7 +990,7 @@ export const OrderModal = ({
                   <div className="w-14 h-14 rounded-lg overflow-hidden shrink-0 bg-[#F7F4EE]">
                     <img
                       src={selectedItem.image || '/images/menu/margarita.webp'}
-                      alt={selectedItem.name}
+                      alt={getItemName(selectedItem, lang)}
                       className="w-full h-full object-cover"
                       width="56"
                       height="56"
@@ -996,13 +999,13 @@ export const OrderModal = ({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-bold uppercase text-[15px] text-[#171411] truncate">
-                        {selectedItem.name}
+                        {getItemName(selectedItem, lang)}
                       </h3>
                       <span
                         className="font-mono text-sm font-bold text-[#B8440A] shrink-0"
-                        dir="ltr"
+                        dir={isRtl ? 'rtl' : 'ltr'}
                       >
-                        {selectedItem.price}
+                        {formatPrice(selectedItem, lang)}
                       </span>
                     </div>
                     <p className="text-sm text-[#625B51] line-clamp-1 mt-0.5">{selectedItemDesc}</p>
@@ -1267,7 +1270,7 @@ export const OrderModal = ({
                   <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
                     {flowT.primaryOrderBtn} — {activeBranch.tabLabel} ·{' '}
-                    <bdi dir="ltr">{effectiveTotal.toLocaleString(numLocale)} DA</bdi>
+                    <bdi dir={isRtl ? 'rtl' : 'ltr'}>{formatPrice(effectiveTotal, lang)}</bdi>
                   </span>
                 </button>
 

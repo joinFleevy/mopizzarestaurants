@@ -5,6 +5,7 @@ import { locales } from './locales.js';
 import menuData from '../data/menu.json';
 import { useCart } from './CartContext.jsx';
 import { trackEvent } from '../utils/analytics.js';
+import { getItemName, getItemDesc, formatPrice } from '../utils/menuLocale.js';
 
 export const MenuShowcase = () => {
   const lang = useContext(LangContext);
@@ -47,9 +48,6 @@ export const MenuShowcase = () => {
     trackEvent('showcase_cycle', { category: groupId, direction: delta > 0 ? 'next' : 'prev' });
   };
 
-  const getLocalizedDesc = (item) =>
-    (lang === 'ar' && item.desc_ar) || (lang === 'en' && item.desc_en) || item.desc;
-
   const PrevIcon = isRtl ? ChevronRight : ChevronLeft;
   const NextIcon = isRtl ? ChevronLeft : ChevronRight;
   const LinkArrow = isRtl ? ArrowLeft : ArrowRight;
@@ -90,6 +88,8 @@ export const MenuShowcase = () => {
             const item = group.items[currentIdx];
             if (!item) return null;
             const qty = getItemQuantity(item.id);
+            const itemName = getItemName(item, lang);
+            const itemDesc = getItemDesc(item, lang);
 
             return (
               <article
@@ -115,7 +115,7 @@ export const MenuShowcase = () => {
                   <div className="aspect-[4/3] w-full rounded-xl bg-[#F7F4EE] overflow-hidden mb-4">
                     <img
                       src={item.image}
-                      alt={item.name}
+                      alt={itemName}
                       width="400"
                       height="300"
                       loading="lazy"
@@ -129,7 +129,7 @@ export const MenuShowcase = () => {
                       data-showcase-item-name={group.id}
                       className="font-bold text-[15px] uppercase tracking-tight text-[#171411] leading-snug line-clamp-2 pt-1"
                     >
-                      {item.name}
+                      {itemName}
                     </h4>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
@@ -155,14 +155,17 @@ export const MenuShowcase = () => {
 
                   {/* Description */}
                   <p className="text-[15px] text-[#3C372F] leading-relaxed line-clamp-2 min-h-[3rem]">
-                    {getLocalizedDesc(item)}
+                    {itemDesc}
                   </p>
                 </div>
 
                 {/* Bottom Price & Add Strip */}
                 <div className="mt-4 pt-4 border-t border-[#171411]/10 flex items-center justify-between gap-3">
-                  <span className="font-mono text-base font-bold text-[#B8440A] tabular-nums" dir="ltr">
-                    {item.price}
+                  <span
+                    className="font-mono text-base font-bold text-[#B8440A] tabular-nums"
+                    dir={isRtl ? 'rtl' : 'ltr'}
+                  >
+                    {formatPrice(item, lang)}
                   </span>
 
                   {qty > 0 ? (
@@ -170,7 +173,7 @@ export const MenuShowcase = () => {
                       <button
                         type="button"
                         onClick={() => updateQuantity(item.id, -1)}
-                        aria-label={`Remove ${item.name}`}
+                        aria-label={`Remove ${itemName}`}
                         className="w-11 h-11 flex items-center justify-center text-[#171411] hover:bg-[#F1EEE7] transition-colors cursor-pointer"
                       >
                         <Minus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -181,7 +184,7 @@ export const MenuShowcase = () => {
                       <button
                         type="button"
                         onClick={() => updateQuantity(item.id, 1)}
-                        aria-label={`Add one more ${item.name}`}
+                        aria-label={`Add one more ${itemName}`}
                         className="w-11 h-11 flex items-center justify-center text-[#171411] hover:bg-[#F1EEE7] transition-colors cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" aria-hidden="true" />

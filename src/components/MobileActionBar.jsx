@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { PhoneCall, MapPin, Utensils } from 'lucide-react';
 import { useCart } from './CartContext.jsx';
+import { formatPrice } from '../utils/menuLocale.js';
 
 export const MobileActionBar = ({ onOpenOrder, t, isRtl, lang = 'fr' }) => {
   const { totalItems, totalPrice } = useCart();
   const [activeSection, setActiveSection] = useState(null);
-  const numLocale = lang === 'fr' ? 'fr-FR' : 'en-US';
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
@@ -72,8 +72,8 @@ export const MobileActionBar = ({ onOpenOrder, t, isRtl, lang = 'fr' }) => {
               <span className="inline-flex items-center justify-center min-w-[22px] px-1.5 py-0.5 rounded-full bg-[#15110D] text-[#F4BC2E] font-mono text-xs font-bold leading-none">
                 {totalItems}
               </span>
-              <span className="font-mono font-bold text-[13px] tabular-nums" dir="ltr">
-                {totalPrice.toLocaleString(numLocale)} DA
+              <span className="font-mono font-bold text-[13px] tabular-nums" dir={isRtl ? 'rtl' : 'ltr'}>
+                {formatPrice(totalPrice, lang)}
               </span>
               <PhoneCall className="w-4 h-4 shrink-0" aria-hidden="true" />
             </>

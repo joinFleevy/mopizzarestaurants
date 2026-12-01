@@ -5,6 +5,7 @@ import { locales } from './locales.js';
 import menuData from '../data/menu.json';
 import { useCart } from './CartContext.jsx';
 import { trackEvent } from '../utils/analytics.js';
+import { getItemName, getItemDesc, formatPrice } from '../utils/menuLocale.js';
 
 const HIGHLIGHT_IDS = new Set(['mo_pizza', 'oranaise']);
 
@@ -13,9 +14,6 @@ export const FullMenuCarte = () => {
   const t = locales[lang]?.carte || locales.fr.carte;
   const isRtl = lang === 'ar';
   const { addToCart, updateQuantity, getItemQuantity } = useCart();
-
-  const getLocalizedDesc = (item) =>
-    (lang === 'ar' && item.desc_ar) || (lang === 'en' && item.desc_en) || item.desc;
 
   const leftSections = [
     { id: 'classics', title: t.headings?.classics || 'Pizzas Classiques', items: menuData.standard || [] }
@@ -41,7 +39,8 @@ export const FullMenuCarte = () => {
         {group.items.map((item) => {
           const qty = getItemQuantity(item.id);
           const isFeatured = HIGHLIGHT_IDS.has(item.id);
-          const desc = getLocalizedDesc(item);
+          const itemName = getItemName(item, lang);
+          const desc = getItemDesc(item, lang);
 
           return (
             <div
@@ -55,7 +54,7 @@ export const FullMenuCarte = () => {
                     isFeatured ? 'text-[#B8440A]' : 'text-[#171411]'
                   }`}
                 >
-                  {item.name}
+                  {itemName}
                 </span>
 
                 <span
@@ -64,10 +63,10 @@ export const FullMenuCarte = () => {
                 />
 
                 <span
-                  dir="ltr"
+                  dir={isRtl ? 'rtl' : 'ltr'}
                   className="font-mono text-sm sm:text-base font-bold text-[#B8440A] tabular-nums shrink-0"
                 >
-                  {item.price}
+                  {formatPrice(item, lang)}
                 </span>
 
                 {qty > 0 ? (
@@ -75,7 +74,7 @@ export const FullMenuCarte = () => {
                     <button
                       type="button"
                       onClick={() => updateQuantity(item.id, -1)}
-                      aria-label={`Remove ${item.name}`}
+                      aria-label={`Remove ${itemName}`}
                       className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-[#171411] hover:bg-[#F1EEE7] cursor-pointer"
                     >
                       <Minus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -86,7 +85,7 @@ export const FullMenuCarte = () => {
                     <button
                       type="button"
                       onClick={() => updateQuantity(item.id, 1)}
-                      aria-label={`Add one more ${item.name}`}
+                      aria-label={`Add one more ${itemName}`}
                       className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-[#171411] hover:bg-[#F1EEE7] cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -100,7 +99,7 @@ export const FullMenuCarte = () => {
                       addToCart(item, 1);
                       trackEvent('carte_add_to_cart', { item_id: item.id });
                     }}
-                    aria-label={`${t.add || 'Ajouter'} ${item.name}`}
+                    aria-label={`${t.add || 'Ajouter'} ${itemName}`}
                     className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-[4px] border border-[#171411]/15 bg-white hover:bg-[#C4490B] hover:border-[#C4490B] hover:text-white text-[#171411] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                   >
                     <Plus className="w-4 h-4" aria-hidden="true" />

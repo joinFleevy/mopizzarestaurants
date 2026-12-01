@@ -23,6 +23,7 @@ import { LangContext } from './App.jsx';
 import { locales } from './locales.js';
 import { useCart } from './CartContext.jsx';
 import { trackEvent } from '../utils/analytics.js';
+import { getItemName, getItemDesc, formatPrice, formatPoints } from '../utils/menuLocale.js';
 
 const MAX_VOICE_SECONDS = 30;
 const MIN_VOICE_MS = 600;
@@ -629,11 +630,10 @@ export default function ChatDrawer({
     sendMessage(input);
   };
 
-  const getLocalizedDesc = (item) =>
-    (lang === 'ar' && item.desc_ar) || (lang === 'en' && item.desc_en) || item.desc;
-
   const renderFoodCard = (item) => {
     const qty = getItemQuantity(item.id);
+    const itemName = getItemName(item, lang);
+    const itemDesc = getItemDesc(item, lang);
     const badgeLabel =
       item.badge === 'moradPick'
         ? menuT.badges?.moradPick || 'Choix de Morad'
@@ -669,8 +669,8 @@ export default function ChatDrawer({
             <span>{badgeLabel}</span>
           </span>
 
-          <span dir="ltr" className="font-mono text-[13px] font-bold text-[#B8440A] shrink-0">
-            {item.price}
+          <span dir={isRtl ? 'rtl' : 'ltr'} className="font-mono text-[13px] font-bold text-[#B8440A] shrink-0">
+            {formatPrice(item, lang)}
           </span>
         </div>
 
@@ -678,7 +678,7 @@ export default function ChatDrawer({
           <div className="w-16 h-16 rounded-lg bg-[#F7F4EE] overflow-hidden shrink-0">
             <img
               src={item.image || '/images/menu/margarita.webp'}
-              alt={item.name}
+              alt={itemName}
               width="64"
               height="64"
               className="w-full h-full object-cover"
@@ -686,10 +686,10 @@ export default function ChatDrawer({
           </div>
           <div className="min-w-0 flex-1">
             <h4 className="font-bold uppercase text-base leading-tight text-[#171411] truncate">
-              {item.name}
+              {itemName}
             </h4>
             <p className="text-sm text-[#4F483F] leading-snug line-clamp-2 mt-0.5">
-              {getLocalizedDesc(item)}
+              {itemDesc}
             </p>
           </div>
         </div>
@@ -699,16 +699,16 @@ export default function ChatDrawer({
             <span className="block text-xs font-semibold uppercase text-[#625B51]">
               {chatT.priceLabel}
             </span>
-            <span dir="ltr" className="font-mono text-sm font-bold text-[#171411]">
-              {item.price}
+            <span dir={isRtl ? 'rtl' : 'ltr'} className="font-mono text-sm font-bold text-[#171411]">
+              {formatPrice(item, lang)}
             </span>
           </div>
           <div className="text-center">
             <span className="block text-xs font-semibold uppercase text-[#625B51]">
               {chatT.pointsLabel}
             </span>
-            <span dir="ltr" className="font-mono text-sm font-bold text-[#B8440A]">
-              +{item.priceNum} pts
+            <span dir={isRtl ? 'rtl' : 'ltr'} className="font-mono text-sm font-bold text-[#B8440A]">
+              {formatPoints(item.priceNum, lang, { signed: true })}
             </span>
           </div>
         </div>
@@ -1015,8 +1015,11 @@ export default function ChatDrawer({
           <div className="shrink-0 px-3.5 py-2 bg-[#F1EEE7] border-t border-[#171411]/10 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <ShoppingBag className="w-4 h-4 text-[#B8440A] shrink-0" aria-hidden="true" />
-              <span className="font-mono text-[13px] font-bold text-[#171411] truncate" dir="ltr">
-                {totalItems} • {totalPrice.toLocaleString(numLocale)} DA
+              <span
+                className="font-mono text-[13px] font-bold text-[#171411] truncate"
+                dir={isRtl ? 'rtl' : 'ltr'}
+              >
+                {totalItems} • {formatPrice(totalPrice, lang)}
               </span>
             </div>
             <button

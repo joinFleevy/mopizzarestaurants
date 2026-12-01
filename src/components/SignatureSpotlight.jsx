@@ -5,6 +5,7 @@ import { locales } from './locales.js';
 import menuData from '../data/menu.json';
 import { useCart } from './CartContext.jsx';
 import { trackEvent } from '../utils/analytics.js';
+import { getItemName, formatPrice } from '../utils/menuLocale.js';
 
 export const SignatureSpotlight = ({ onOpenOrder }) => {
   const lang = useContext(LangContext);
@@ -44,7 +45,7 @@ export const SignatureSpotlight = ({ onOpenOrder }) => {
           <div className="relative w-full max-w-[440px]">
             <img
               src="/images/signature-mo-pizza.webp"
-              alt={signatureItem.name}
+              alt={getItemName(signatureItem, lang)}
               width="840"
               height="840"
               loading="lazy"
@@ -57,7 +58,7 @@ export const SignatureSpotlight = ({ onOpenOrder }) => {
               }}
             />
             <div
-              dir="ltr"
+              dir={isRtl ? 'rtl' : 'ltr'}
               className="absolute top-1 end-1 sm:top-4 sm:end-4 w-24 h-24 rounded-full bg-[#C4490B] text-white flex flex-col items-center justify-center text-center rotate-6 shadow-[0_14px_30px_rgba(196,73,11,0.32)]"
             >
               <span className="text-xs font-bold uppercase tracking-widest opacity-90 leading-none">
@@ -67,7 +68,7 @@ export const SignatureSpotlight = ({ onOpenOrder }) => {
                 className="text-lg font-black leading-none mt-1 tabular-nums"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
-                1 600 DA
+                {formatPrice(signatureItem, lang)}
               </span>
             </div>
           </div>

@@ -2,6 +2,7 @@ export const locales = {
   en: {
     nav: {
       brand: "MO PIZZA",
+      subBrand: "Morad Oudia",
       findBranch: "Find a Branch",
       club: "MO CLUB",
       menu: "Menu",
@@ -346,7 +347,9 @@ export const locales = {
       copyCodeBtn: "Copy ID",
       copiedCode: "Copied!",
       scanAtCounter: "Scan at counter",
-      activePassHint: "Show this QR in store — or order online with your phone number."
+      activePassHint: "Show this QR in store — or order online with your phone number.",
+      notFoundError: "Member not found.",
+      networkError: "Network error. Please try again in a moment."
     },
     orderFlow: {
       sectionTitle: "Delivery Details",
@@ -393,17 +396,20 @@ export const locales = {
         accepted: "Order accepted — in the oven & on the way",
         completed: "Delivered & paid",
         rejected: "Order cancelled"
-      }
+      },
+      submitError: "Could not send your order.",
+      networkError: "Network error. Please call the branch directly below."
     }
   },
   ar: {
     nav: {
       brand: "MO PIZZA",
+      subBrand: "مراد أودية",
       findBranch: "فروعنا",
       club: "MO CLUB",
       menu: "القائمة",
       signature: "الخاصة",
-      carte: "البطاقة الكاملة",
+      carte: "القائمة الكاملة",
       branches: "الفروع",
       hoursShort: "مفتوح · 11:30 — 01:00",
       hoursClosedShort: "مغلق · يفتح 11:30",
@@ -569,7 +575,7 @@ export const locales = {
     locations: {
       title: "فروعنا",
       subtitle: "تفضل بزيارة أقرب فرع لمطعم مو بيتزا في وهران، باتنة، العاصمة، ومستغانم!",
-      cta: "الإتجاهات",
+      cta: "الاتجاهات",
       myBranch: "فرعي المفضل",
       copyPhone: "نسخ رقم الهاتف",
       copiedPhone: "تم نسخ الرقم!",
@@ -743,7 +749,9 @@ export const locales = {
       copyCodeBtn: "نسخ الرمز",
       copiedCode: "تم النسخ!",
       scanAtCounter: "امسح عند الكاشير",
-      activePassHint: "أظهر هذا الرمز في المطعم — أو اطلب أونلاين بنفس رقم هاتفك."
+      activePassHint: "أظهر هذا الرمز في المطعم — أو اطلب أونلاين بنفس رقم هاتفك.",
+      notFoundError: "لم يتم العثور على العضو.",
+      networkError: "خطأ في الاتصال. حاول مرة أخرى بعد لحظات."
     },
     orderFlow: {
       sectionTitle: "معلومات التوصيل",
@@ -756,7 +764,7 @@ export const locales = {
       phoneLabel: "الهاتف",
       phonePlaceholder: "05XX XX XX XX",
       addressLabel: "عنوان التوصيل",
-      addressPlaceholder: "مثال: عقيد لطفي، قرب المسجد",
+      addressPlaceholder: "مثال: العقيد لطفي، قرب المسجد",
       addNoteBtn: "إضافة ملاحظة للموزع",
       noteLabel: "ملاحظة للموزع (اختياري)",
       notePlaceholder: "الطابق، العمارة...",
@@ -790,12 +798,15 @@ export const locales = {
         accepted: "تم قبول الطلب — جاري التحضير والتوصيل",
         completed: "تم التوصيل والدفع بنجاح",
         rejected: "تم إلغاء الطلب"
-      }
+      },
+      submitError: "تعذر إرسال الطلب.",
+      networkError: "خطأ في الاتصال. يرجى الاتصال بالفرع مباشرة أدناه."
     }
   },
   fr: {
     nav: {
       brand: "MO PIZZA",
+      subBrand: "Morad Oudia",
       findBranch: "Trouver un resto",
       club: "MO CLUB",
       menu: "Menu",
@@ -1140,7 +1151,9 @@ export const locales = {
       copyCodeBtn: "Copier",
       copiedCode: "Copié !",
       scanAtCounter: "Scanner en caisse",
-      activePassHint: "Présentez ce QR en agence — ou commandez en ligne avec votre numéro."
+      activePassHint: "Présentez ce QR en agence — ou commandez en ligne avec votre numéro.",
+      notFoundError: "Introuvable.",
+      networkError: "Erreur réseau. Réessayez dans un instant."
     },
     orderFlow: {
       sectionTitle: "Coordonnées de livraison",
@@ -1187,7 +1200,9 @@ export const locales = {
         accepted: "Acceptée ! En préparation pour livraison",
         completed: "Livrée et payée",
         rejected: "Commande annulée"
-      }
+      },
+      submitError: "Erreur lors de l’envoi.",
+      networkError: "Erreur réseau. Appelez directement l’agence ci-dessous."
     }
   }
 };

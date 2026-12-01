@@ -1,6 +1,7 @@
 import React from 'react';
 import { PhoneCall, ShoppingBag, ArrowRight, ArrowLeft } from 'lucide-react';
 import { useCart } from './CartContext.jsx';
+import { formatPrice } from '../utils/menuLocale.js';
 
 export const FloatingOrderTray = ({ t, isRtl, lang = 'fr' }) => {
   const { totalItems, totalPrice, openCart } = useCart();
@@ -9,7 +10,6 @@ export const FloatingOrderTray = ({ t, isRtl, lang = 'fr' }) => {
 
   const labels = t.menu || {};
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
-  const numLocale = lang === 'fr' ? 'fr-FR' : 'en-US';
   const itemUnit =
     lang === 'ar'
       ? labels.items || 'عناصر'
@@ -44,8 +44,11 @@ export const FloatingOrderTray = ({ t, isRtl, lang = 'fr' }) => {
             <span className="block text-xs uppercase tracking-wider text-white/80 font-semibold">
               {labels.orderTray || 'Panier'} · {totalItems} {itemUnit}
             </span>
-            <span className="block text-base font-mono font-bold text-white tabular-nums" dir="ltr">
-              {totalPrice.toLocaleString(numLocale)} DA
+            <span
+              className="block text-base font-mono font-bold text-white tabular-nums"
+              dir={isRtl ? 'rtl' : 'ltr'}
+            >
+              {formatPrice(totalPrice, lang)}
             </span>
           </div>
         </div>

@@ -26,6 +26,7 @@ import branchesInfo from '../data/branches_info.json';
 import { copyTextToClipboard } from '../utils/clipboard.js';
 import { trackEvent } from '../utils/analytics.js';
 import { LOYALTY_CONFIG } from '../lib/loyaltyConfig';
+import { formatPoints } from '../utils/menuLocale.js';
 
 const STORAGE_CLUB_CODE = 'mopizza_club_code';
 const CLASSIC_GOAL = LOYALTY_CONFIG.classicRewardPts;
@@ -86,7 +87,7 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
           setSchemaPending(true);
         }
         if (!silent) {
-          setErrorMsg(data.error || 'Introuvable');
+          setErrorMsg(data.error || clubT.notFoundError || 'Introuvable');
         }
         if (silent && data.code === 'MEMBER_NOT_FOUND') {
           localStorage.removeItem(STORAGE_CLUB_CODE);
@@ -101,7 +102,7 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
       localStorage.setItem(STORAGE_CLUB_CODE, data.member.member_code);
     } catch {
       if (!silent) {
-        setErrorMsg('Erreur réseau. Réessayez dans un instant.');
+        setErrorMsg(clubT.networkError || 'Erreur réseau. Réessayez dans un instant.');
       }
     } finally {
       setIsLoading(false);
@@ -224,7 +225,7 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
         existing: Boolean(data.isExisting)
       });
     } catch {
-      setErrorMsg('Erreur réseau. Réessayez.');
+      setErrorMsg(clubT.networkError || 'Erreur réseau. Réessayez.');
     } finally {
       setIsLoading(false);
     }
@@ -764,8 +765,8 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
               <span className="text-xs font-extrabold tracking-wider uppercase text-[#F4BC2E]">
                 MO CLUB
               </span>
-              <span className="font-mono text-xs font-bold text-white" dir="ltr">
-                +{WELCOME_BONUS} PTS
+              <span className="font-mono text-xs font-bold text-white" dir={isRtl ? 'rtl' : 'ltr'}>
+                {formatPoints(WELCOME_BONUS, lang, { signed: true, uppercase: true })}
               </span>
             </div>
           )}
@@ -802,9 +803,9 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
 
               <span
                 className="px-3 py-1 rounded-full bg-[#F1EEE7] text-[#B8440A] font-mono text-[13px] font-bold"
-                dir="ltr"
+                dir={isRtl ? 'rtl' : 'ltr'}
               >
-                {displayPoints.toLocaleString(numLocale)} PTS
+                {formatPoints(displayPoints, lang, { uppercase: true })}
               </span>
             </div>
 
@@ -966,15 +967,12 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                                 </span>
                               </div>
                               <span
-                                dir="ltr"
+                                dir={isRtl ? 'rtl' : 'ltr'}
                                 className={`font-mono text-sm font-bold shrink-0 ${
                                   tx.points_delta >= 0 ? 'text-emerald-700' : 'text-[#B8440A]'
                                 }`}
                               >
-                                {tx.points_delta >= 0
-                                  ? `+${tx.points_delta.toLocaleString(numLocale)}`
-                                  : tx.points_delta.toLocaleString(numLocale)}{' '}
-                                pts
+                                {formatPoints(tx.points_delta, lang, { signed: true })}
                               </span>
                             </div>
                           ))
@@ -1105,12 +1103,12 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                     <span className="block font-mono text-xs uppercase text-[#F4BC2E]">
                       {clubT.appleNextRewardLabel || 'PROCHAIN CADEAU'}
                     </span>
-                    <span className="font-mono font-bold" dir="ltr">
+                    <span className="font-mono font-bold" dir={isRtl ? 'rtl' : 'ltr'}>
                       {vipRemaining === 0
                         ? clubT.unlockedLabel
                         : classicRemaining === 0
-                        ? `${VIP_GOAL.toLocaleString(numLocale)} pts`
-                        : `${CLASSIC_GOAL.toLocaleString(numLocale)} pts`}
+                        ? formatPoints(VIP_GOAL, lang)
+                        : formatPoints(CLASSIC_GOAL, lang)}
                     </span>
                   </div>
                 </div>

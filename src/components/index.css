@@ -34,6 +34,11 @@ body {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
+/* Arabic is a cursive script: positive letter-spacing disconnects joined glyphs */
+[dir="rtl"] *:not([dir="ltr"]) {
+  letter-spacing: 0 !important;
+}
+
 /* Restrained editorial scrollbar */
 ::-webkit-scrollbar {
   width: 8px;

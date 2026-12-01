@@ -3,12 +3,12 @@ import { Menu, X, PhoneCall, ShoppingBag, ArrowRight, ArrowLeft } from 'lucide-r
 import { locales } from './locales.js';
 import { useCart } from './CartContext.jsx';
 import { useBranchStatus } from '../utils/businessHours.js';
+import { formatPrice } from '../utils/menuLocale.js';
 
 export const Header = ({ lang, setLang, onOpenOrder }) => {
   const t = locales[lang] || locales.fr;
   const navT = t.nav || {};
   const isRtl = lang === 'ar';
-  const numLocale = lang === 'fr' ? 'fr-FR' : 'en-US';
   const { totalItems, totalPrice } = useCart();
   const { isOpen: isBranchOpen } = useBranchStatus();
   const NavArrowIcon = isRtl ? ArrowLeft : ArrowRight;
@@ -70,7 +70,7 @@ export const Header = ({ lang, setLang, onOpenOrder }) => {
               {navT.brand || 'MO PIZZA'}
             </span>
             <span className="hidden sm:block text-[11px] font-semibold tracking-[0.2em] text-[#625B51] uppercase mt-0.5">
-              Morad Oudia
+              {navT.subBrand || 'Morad Oudia'}
             </span>
           </div>
         </a>
@@ -119,8 +119,8 @@ export const Header = ({ lang, setLang, onOpenOrder }) => {
             {totalItems > 0 ? (
               <>
                 <ShoppingBag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span dir="ltr">
-                  {totalItems} · {totalPrice.toLocaleString(numLocale)} DA
+                <span dir={isRtl ? 'rtl' : 'ltr'}>
+                  {totalItems} · {formatPrice(totalPrice, lang)}
                 </span>
               </>
             ) : (
