@@ -26,9 +26,18 @@ import {
 import branchesInfo from '../data/branches_info.json';
 import { StaffScanner } from './StaffScanner.jsx';
 import { AdminCustomersPanel } from './AdminCustomersPanel.jsx';
+import {
+  SOUND_PRESETS,
+  DEFAULT_SOUND_PRESET,
+  isValidSoundPreset,
+  getSoundPresetMeta,
+  playDispatchSound
+} from '../utils/dispatchAlertAudio.js';
 
 const SOUND_PREF_KEY = 'mopizza_dispatch_sound';
+const SOUND_PRESET_KEY = 'mopizza_dispatch_sound_preset';
 const FILTER_BRANCH_KEY = 'mopizza_dispatch_branch_filter';
+const URGENT_WAIT_MINUTES = 3;
 const REJECT_PRESETS = ['Injoignable', 'Annulée client', 'Fausse commande'];
 
 function getBranchName(id) {
@@ -96,6 +105,9 @@ export const AdminDashboard = () => {
 
   // Sound & desktop notifications
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundPreset, setSoundPreset] = useState(DEFAULT_SOUND_PRESET);
+  const [soundMenuOpen, setSoundMenuOpen] = useState(false);
+  const [audioLocked, setAudioLocked] = useState(false);
   const [notifPermission, setNotifPermission] = useState(
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
@@ -110,43 +122,67 @@ export const AdminDashboard = () => {
   const seenPendingIdsRef = useRef(new Set());
   const isInitialOrdersLoadRef = useRef(true);
   const baseTitleRef = useRef('MO PIZZA Dispatch | Commandes & Caisse');
+  const soundEnabledRef = useRef(true);
+  const soundPresetRef = useRef(DEFAULT_SOUND_PRESET);
+  const serverOffsetMsRef = useRef(0);
+  const pendingOrdersRef = useRef([]);
+  const soundMenuRef = useRef(null);
 
-  const ensureAudioContext = () => {
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    soundPresetRef.current = soundPreset;
+  }, [soundPreset]);
+
+  useEffect(() => {
+    serverOffsetMsRef.current = serverOffsetMs;
+  }, [serverOffsetMs]);
+
+  const ensureAudioContext = ({ attemptResume = true } = {}) => {
     if (typeof window === 'undefined') return null;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
-    if (!audioCtxRef.current) {
-      audioCtxRef.current = new AudioCtx();
+
+    if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+      const ctx = new AudioCtx();
+      ctx.onstatechange = () => {
+        setAudioLocked(ctx.state === 'suspended');
+      };
+      audioCtxRef.current = ctx;
     }
-    if (audioCtxRef.current.state === 'suspended') {
-      audioCtxRef.current.resume().catch(() => {});
+
+    const ctx = audioCtxRef.current;
+    if (ctx.state === 'suspended') {
+      setAudioLocked(true);
+      if (attemptResume) {
+        ctx
+          .resume()
+          .then(() => {
+            setAudioLocked(ctx.state === 'suspended');
+          })
+          .catch(() => {
+            setAudioLocked(true);
+          });
+      }
+    } else {
+      setAudioLocked(false);
     }
-    return audioCtxRef.current;
+    return ctx;
   };
 
-  const playChime = () => {
+  const triggerAlert = ({ urgent = false, presetOverride = null } = {}) => {
+    const activePreset = presetOverride || soundPresetRef.current;
+
     try {
-      const ctx = ensureAudioContext();
-      if (!ctx) return;
-
-      const t0 = ctx.currentTime + 0.02;
-      const playTone = (freq, start, duration) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, start);
-        gain.gain.setValueAtTime(0.001, start);
-        gain.gain.exponentialRampToValueAtTime(0.28, start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(start);
-        osc.stop(start + duration + 0.02);
-      };
-
-      // Distinct dual-tone kitchen dispatch chime
-      playTone(880, t0, 0.22);
-      playTone(1318.5, t0 + 0.19, 0.34);
+      const ctx = ensureAudioContext({ attemptResume: true });
+      if (ctx) {
+        playDispatchSound(ctx, activePreset, { urgent });
+        if (ctx.state === 'suspended') {
+          setAudioLocked(true);
+        }
+      }
     } catch {
       // Ignore autoplay lock before first gesture
     }
@@ -156,7 +192,15 @@ export const AdminDashboard = () => {
   useEffect(() => {
     try {
       const savedSound = localStorage.getItem(SOUND_PREF_KEY);
-      if (savedSound === 'false') setSoundEnabled(false);
+      if (savedSound === 'false') {
+        setSoundEnabled(false);
+        soundEnabledRef.current = false;
+      }
+      const savedPreset = localStorage.getItem(SOUND_PRESET_KEY);
+      if (isValidSoundPreset(savedPreset)) {
+        setSoundPreset(savedPreset);
+        soundPresetRef.current = savedPreset;
+      }
       const savedBranchFilter = localStorage.getItem(FILTER_BRANCH_KEY);
       if (savedBranchFilter) setBranchFilter(savedBranchFilter);
     } catch {
@@ -164,18 +208,45 @@ export const AdminDashboard = () => {
     }
   }, []);
 
-  // Unlock AudioContext on first user interaction anywhere on /admin (handles cookie auto-login)
+  // Probe autoplay state on cookie auto-login without stealing a gesture
   useEffect(() => {
-    const handleFirstGesture = () => {
-      ensureAudioContext();
+    if (user && soundEnabled) {
+      ensureAudioContext({ attemptResume: false });
+    }
+  }, [user, soundEnabled]);
+
+  // Unlock suspended AudioContext on any pointer or keyboard interaction
+  useEffect(() => {
+    if (!audioLocked) return;
+    const handleUnlockGesture = () => {
+      ensureAudioContext({ attemptResume: true });
     };
-    window.addEventListener('pointerdown', handleFirstGesture, { once: true });
-    window.addEventListener('keydown', handleFirstGesture, { once: true });
+    window.addEventListener('pointerdown', handleUnlockGesture);
+    window.addEventListener('keydown', handleUnlockGesture);
     return () => {
-      window.removeEventListener('pointerdown', handleFirstGesture);
-      window.removeEventListener('keydown', handleFirstGesture);
+      window.removeEventListener('pointerdown', handleUnlockGesture);
+      window.removeEventListener('keydown', handleUnlockGesture);
     };
-  }, []);
+  }, [audioLocked]);
+
+  // Close sound menu popover on outside click or Escape
+  useEffect(() => {
+    if (!soundMenuOpen) return;
+    const handleOutside = (e) => {
+      if (soundMenuRef.current && !soundMenuRef.current.contains(e.target)) {
+        setSoundMenuOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setSoundMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [soundMenuOpen]);
 
   // Check active session cookie on load
   useEffect(() => {
@@ -232,11 +303,15 @@ export const AdminDashboard = () => {
       const prevIds = seenPendingIdsRef.current;
       const newArrivals = currentPending.filter((o) => !prevIds.has(o.id));
       seenPendingIdsRef.current = new Set(currentPending.map((o) => o.id));
+      const nowLiveMs = Date.now() + serverOffsetMsRef.current;
+      const hasUrgent = currentPending.some(
+        (o) => formatWaitLabel(o.created_at, nowLiveMs).minutes >= URGENT_WAIT_MINUTES
+      );
 
       // Sound + desktop notification logic (covers both live arrivals & returning while uncalled!)
-      if (soundEnabled && currentPending.length > 0) {
+      if (soundEnabledRef.current && currentPending.length > 0) {
         if (isInitialOrdersLoadRef.current || newArrivals.length > 0) {
-          playChime();
+          triggerAlert({ urgent: hasUrgent });
         }
       }
 
@@ -312,7 +387,19 @@ export const AdminDashboard = () => {
     [orders]
   );
 
-  // Repeat alert chime every 20s while any order waits uncalled, plus tab badge
+  const hasUrgentPending = useMemo(
+    () =>
+      pendingOrders.some(
+        (o) => formatWaitLabel(o.created_at, nowMs).minutes >= URGENT_WAIT_MINUTES
+      ),
+    [pendingOrders, nowMs]
+  );
+
+  useEffect(() => {
+    pendingOrdersRef.current = pendingOrders;
+  }, [pendingOrders]);
+
+  // Repeat alert chime every 10s (8s if >= 3 min waiting) while any order waits uncalled, plus tab badge
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.title =
@@ -321,14 +408,17 @@ export const AdminDashboard = () => {
           : baseTitleRef.current;
     }
 
-    if (!user || !soundEnabled || pendingOrders.length === 0) return;
+    if (!user || !soundEnabled || pendingOrders.length === 0) {
+      return;
+    }
 
+    const intervalMs = hasUrgentPending ? 8000 : 10000;
     const repeatTimer = setInterval(() => {
-      playChime();
-    }, 20000);
+      triggerAlert({ urgent: hasUrgentPending });
+    }, intervalMs);
 
     return () => clearInterval(repeatTimer);
-  }, [user, soundEnabled, pendingOrders.length]);
+  }, [user, soundEnabled, pendingOrders.length, hasUrgentPending]);
 
   useEffect(() => {
     return () => {
@@ -397,6 +487,7 @@ export const AdminDashboard = () => {
     } catch {
       // Ignore logout error
     }
+    setSoundMenuOpen(false);
     setUser(null);
     setOrders([]);
     setActiveTab('orders');
@@ -469,6 +560,7 @@ export const AdminDashboard = () => {
 
   const handleToggleSound = () => {
     const next = !soundEnabled;
+    soundEnabledRef.current = next;
     setSoundEnabled(next);
     try {
       localStorage.setItem(SOUND_PREF_KEY, String(next));
@@ -476,9 +568,25 @@ export const AdminDashboard = () => {
       // Ignore storage error
     }
     if (next) {
-      ensureAudioContext();
-      playChime();
+      triggerAlert();
     }
+  };
+
+  const handleSelectPreset = (presetId) => {
+    if (!isValidSoundPreset(presetId)) return;
+    soundPresetRef.current = presetId;
+    setSoundPreset(presetId);
+    try {
+      localStorage.setItem(SOUND_PRESET_KEY, presetId);
+    } catch {
+      // Ignore storage error
+    }
+    triggerAlert({ presetOverride: presetId });
+  };
+
+  const handleUnlockAudio = () => {
+    ensureAudioContext({ attemptResume: true });
+    triggerAlert();
   };
 
   const handleRequestNotifications = async () => {
@@ -780,6 +888,8 @@ export const AdminDashboard = () => {
     );
   }
 
+  const activePresetMeta = getSoundPresetMeta(soundPreset);
+
   return (
     <div className="min-h-screen bg-[#FBFAF7] text-[#171411] font-sans">
       {/* Header Bar */}
@@ -816,6 +926,7 @@ export const AdminDashboard = () => {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              data-sound-toggle="true"
               onClick={handleToggleSound}
               aria-pressed={soundEnabled}
               className={`min-h-[44px] px-3 py-2 rounded-[4px] font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
@@ -832,16 +943,130 @@ export const AdminDashboard = () => {
               <span>{soundEnabled ? 'Son ON' : 'Son OFF'}</span>
             </button>
 
+            <div ref={soundMenuRef} className="relative">
+              <button
+                type="button"
+                data-sound-menu-trigger="true"
+                onClick={() => setSoundMenuOpen((open) => !open)}
+                aria-haspopup="dialog"
+                aria-expanded={soundMenuOpen}
+                aria-label="Choisir le son d'alerte"
+                className="min-h-[44px] px-3 py-2 rounded-[4px] bg-white/10 hover:bg-white/20 text-white border border-white/15 font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Bell className="w-4 h-4 shrink-0 text-[#F4BC2E]" aria-hidden="true" />
+                <span className="hidden md:inline">{activePresetMeta.shortLabel}</span>
+                <ChevronDown
+                  className={`w-4 h-4 shrink-0 text-white/70 transition-transform ${
+                    soundMenuOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {soundMenuOpen && (
+                <div
+                  role="dialog"
+                  aria-label="Paramètres d'alerte sonore"
+                  data-sound-menu-panel="true"
+                  className="fixed inset-x-4 top-[72px] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 z-50 rounded-xl bg-white text-[#171411] border border-[#171411]/12 shadow-[0_24px_60px_rgba(23,20,17,0.28)] p-4 space-y-3.5 text-left"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-sans text-sm font-bold text-[#171411]">
+                      Alerte sonore caisse
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setSoundMenuOpen(false)}
+                      aria-label="Fermer le menu son"
+                      className="w-10 h-10 -my-1 -mr-1 rounded-[4px] hover:bg-[#F1EEE7] text-[#3C372F] flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <div role="radiogroup" aria-label="Style d’alerte sonore" className="space-y-2">
+                    {SOUND_PRESETS.map((preset) => {
+                      const isSelected = soundPreset === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          data-sound-preset={preset.id}
+                          onClick={() => handleSelectPreset(preset.id)}
+                          className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors cursor-pointer flex items-start gap-2.5 ${
+                            isSelected
+                              ? 'bg-[#FBFAF7] border-[#C4490B]'
+                              : 'bg-white border-[#171411]/12 hover:bg-[#FBFAF7]'
+                          }`}
+                        >
+                          <span
+                            className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                              isSelected
+                                ? 'border-[#C4490B] bg-[#C4490B] text-white'
+                                : 'border-[#171411]/30 bg-white'
+                            }`}
+                            aria-hidden="true"
+                          >
+                            {isSelected && <Check className="w-2.5 h-2.5" />}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-sans text-sm font-bold text-[#171411]">
+                                {preset.label}
+                              </span>
+                              {preset.recommended && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#FFF7ED] text-[#C4490B] border border-[#C4490B]/20 text-[11px] font-semibold">
+                                  Recommandé
+                                </span>
+                              )}
+                            </span>
+                            <span className="block text-xs text-[#4F483F] mt-0.5 leading-snug">
+                              {preset.description}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="rounded-lg bg-[#F1EEE7]/80 px-3 py-2 text-xs text-[#3C372F]">
+                    Rappel auto toutes les 10s en attente · alerte urgente après 3 min.
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-sound-test-normal="true"
+                      onClick={() => triggerAlert({ urgent: false })}
+                      className="min-h-[44px] px-3 py-2 rounded-[4px] bg-[#15110D] hover:bg-[#C4490B] text-white font-sans text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
+                    >
+                      Tester
+                    </button>
+                    <button
+                      type="button"
+                      data-sound-test-urgent="true"
+                      onClick={() => triggerAlert({ urgent: true })}
+                      className="min-h-[44px] px-3 py-2 rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
+                    >
+                      Tester urgent
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
-              onClick={() => {
-                ensureAudioContext();
-                playChime();
-              }}
+              data-sound-quick-test="true"
+              onClick={() => triggerAlert()}
+              aria-label="Tester le son"
+              title="Tester le son"
               className="min-h-[44px] px-3 py-2 rounded-[4px] bg-white/10 hover:bg-white/20 text-white border border-white/15 font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Bell className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Tester son</span>
+              <span className="hidden lg:inline">Tester</span>
             </button>
 
             {notifPermission === 'default' && (
@@ -948,6 +1173,29 @@ export const AdminDashboard = () => {
       ) : (
         /* Authenticated Workspace */
         <main data-admin-workspace="true" className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-5">
+          {soundEnabled && audioLocked && (
+            <div
+              data-audio-locked-banner="true"
+              role="status"
+              className="rounded-xl bg-[#FFFBEB] border border-[#F4BC2E] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-2.5 text-sm font-medium text-[#171411]">
+                <VolumeX className="w-4 h-4 text-[#C4490B] shrink-0" aria-hidden="true" />
+                <span>
+                  Son mis en pause par le navigateur — cliquez pour activer la sonnerie de caisse.
+                </span>
+              </div>
+              <button
+                type="button"
+                data-unlock-audio-btn="true"
+                onClick={handleUnlockAudio}
+                className="min-h-[44px] px-4 py-2 rounded-[4px] bg-[#15110D] hover:bg-[#C4490B] text-white font-sans text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
+              >
+                Activer le son
+              </button>
+            </div>
+          )}
+
           {/* Primary Navigation Tabs + Refresh */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
