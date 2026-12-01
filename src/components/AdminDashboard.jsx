@@ -1245,6 +1245,7 @@ export const AdminDashboard = () => {
               refreshNonce={customersRefreshNonce}
               onLoadingChange={setIsLoadingCustomers}
               onSessionExpired={() => setUser(null)}
+              onCustomerDeleted={() => fetchOrders(false)}
             />
           )}
 

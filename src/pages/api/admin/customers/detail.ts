@@ -29,7 +29,8 @@ export const GET: APIRoute = async ({ request }) => {
   try {
     const payload = await getAdminCustomerDetail({
       phoneRaw: phone,
-      branchScope
+      branchScope,
+      isSuperAdmin: session.role === 'super_admin'
     });
 
     return new Response(JSON.stringify(payload), {

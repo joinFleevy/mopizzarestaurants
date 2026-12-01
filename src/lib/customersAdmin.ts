@@ -84,6 +84,86 @@ export interface AdminCustomerDetail {
   };
   orders: AdminCustomerOrderDetail[];
   transactions: MoClubTransaction[];
+  canDelete: boolean;
+  deleteBlockedReason: string | null;
+}
+
+export interface DeleteAdminCustomerResult {
+  phoneE164: string;
+  customerName: string;
+  deletedMember: boolean;
+  memberCode: string | null;
+  deletedTransactionsCount: number;
+  deletedOrdersCount: number;
+}
+
+export type CustomerDeleteAuthResult =
+  | { allowed: true }
+  | {
+      allowed: false;
+      code: 'CUSTOMER_NOT_FOUND' | 'MULTI_BRANCH_CUSTOMER';
+      status: 404 | 403;
+      message: string;
+    };
+
+export function evaluateCustomerDeleteAuthorization(input: {
+  member: { preferred_branch: string | null } | null;
+  orders: Array<{ branch_id: string | null }>;
+  transactions: Array<{ branch_id: string | null }>;
+  branchScope: string | null;
+}): CustomerDeleteAuthResult {
+  if (!input.member && input.orders.length === 0) {
+    return {
+      allowed: false,
+      code: 'CUSTOMER_NOT_FOUND',
+      status: 404,
+      message: 'Client introuvable.'
+    };
+  }
+
+  if (input.branchScope === null) {
+    return { allowed: true };
+  }
+
+  const branches = new Set<string>();
+  const addBranch = (branchId?: string | null) => {
+    const clean = String(branchId || '').trim().toLowerCase();
+    if (clean) branches.add(clean);
+  };
+
+  if (input.member) {
+    addBranch(input.member.preferred_branch);
+  }
+  for (const order of input.orders) {
+    addBranch(order.branch_id);
+  }
+  for (const tx of input.transactions) {
+    addBranch(tx.branch_id);
+  }
+
+  const scope = input.branchScope.trim().toLowerCase();
+  if (!branches.has(scope)) {
+    return {
+      allowed: false,
+      code: 'CUSTOMER_NOT_FOUND',
+      status: 404,
+      message: 'Client introuvable dans votre agence.'
+    };
+  }
+
+  for (const branch of branches) {
+    if (branch !== scope) {
+      return {
+        allowed: false,
+        code: 'MULTI_BRANCH_CUSTOMER',
+        status: 403,
+        message:
+          "Ce client a de l'activité dans plusieurs agences. Seul le Super-Admin HQ peut le supprimer."
+      };
+    }
+  }
+
+  return { allowed: true };
 }
 
 const MEMBER_SELECT =
@@ -591,17 +671,19 @@ export async function listAdminCustomers(input: {
 export async function getAdminCustomerDetail(input: {
   phoneRaw: string;
   branchScope: string | null;
+  isSuperAdmin?: boolean;
 }): Promise<AdminCustomerDetail> {
   const phone = normalizeQueryPhone(input.phoneRaw);
   if (!phone) {
     throw new SupabaseAdminError('INVALID_PHONE', 'Numéro de téléphone invalide.', 400);
   }
 
+  const enforceBranchDeleteGuard = input.branchScope !== null && input.isSuperAdmin !== true;
   const branchOrderFilter = input.branchScope
     ? `&branch_id=eq.${encodeURIComponent(input.branchScope)}`
     : '';
 
-  const [memberRows, orders] = await Promise.all([
+  const [memberRows, orders, otherBranchOrdersByPhone] = await Promise.all([
     supabaseRest<MoClubMember[]>(
       `mo_club_members?phone_e164=eq.${encodeURIComponent(phone)}&select=${MEMBER_SELECT}&limit=1`
     ),
@@ -609,21 +691,49 @@ export async function getAdminCustomerDetail(input: {
       `mo_orders?customer_phone_e164=eq.${encodeURIComponent(
         phone
       )}${branchOrderFilter}&select=${DETAIL_ORDER_SELECT}&order=created_at.desc&limit=50`
-    )
+    ),
+    enforceBranchDeleteGuard && input.branchScope
+      ? supabaseRest<Array<{ id: string; branch_id: string }>>(
+          `mo_orders?customer_phone_e164=eq.${encodeURIComponent(
+            phone
+          )}&branch_id=neq.${encodeURIComponent(input.branchScope)}&select=id,branch_id&limit=1`
+        )
+      : Promise.resolve<Array<{ id: string; branch_id: string }>>([])
   ]);
 
   const member = memberRows[0] || null;
   let transactions: MoClubTransaction[] = [];
+  let otherBranchTxs: Array<{ id: number; branch_id: string }> = [];
+  let otherBranchOrdersByMember: Array<{ id: string; branch_id: string }> = [];
 
   if (member) {
     const branchTxFilter = input.branchScope
       ? `&branch_id=eq.${encodeURIComponent(input.branchScope)}`
       : '';
-    transactions = await supabaseRest<MoClubTransaction[]>(
-      `mo_club_transactions?member_id=eq.${encodeURIComponent(
-        member.id
-      )}${branchTxFilter}&select=${TX_SELECT}&order=created_at.desc&limit=50`
-    );
+    const [scopedTxs, otherTxs, otherMemberOrders] = await Promise.all([
+      supabaseRest<MoClubTransaction[]>(
+        `mo_club_transactions?member_id=eq.${encodeURIComponent(
+          member.id
+        )}${branchTxFilter}&select=${TX_SELECT}&order=created_at.desc&limit=50`
+      ),
+      enforceBranchDeleteGuard && input.branchScope
+        ? supabaseRest<Array<{ id: number; branch_id: string }>>(
+            `mo_club_transactions?member_id=eq.${encodeURIComponent(
+              member.id
+            )}&branch_id=neq.${encodeURIComponent(input.branchScope)}&select=id,branch_id&limit=1`
+          )
+        : Promise.resolve<Array<{ id: number; branch_id: string }>>([]),
+      enforceBranchDeleteGuard && input.branchScope
+        ? supabaseRest<Array<{ id: string; branch_id: string }>>(
+            `mo_orders?club_member_id=eq.${encodeURIComponent(
+              member.id
+            )}&branch_id=neq.${encodeURIComponent(input.branchScope)}&select=id,branch_id&limit=1`
+          )
+        : Promise.resolve<Array<{ id: string; branch_id: string }>>([])
+    ]);
+    transactions = scopedTxs;
+    otherBranchTxs = otherTxs;
+    otherBranchOrdersByMember = otherMemberOrders;
   }
 
   if (input.branchScope !== null) {
@@ -640,6 +750,19 @@ export async function getAdminCustomerDetail(input: {
     }
   } else if (!member && orders.length === 0) {
     throw new SupabaseAdminError('CUSTOMER_NOT_FOUND', 'Client introuvable.', 404);
+  }
+
+  let canDelete = true;
+  let deleteBlockedReason: string | null = null;
+  if (enforceBranchDeleteGuard && input.branchScope) {
+    const deleteAuth = evaluateCustomerDeleteAuthorization({
+      member,
+      orders: [...orders, ...otherBranchOrdersByPhone, ...otherBranchOrdersByMember],
+      transactions: [...transactions, ...otherBranchTxs],
+      branchScope: input.branchScope
+    });
+    canDelete = deleteAuth.allowed;
+    deleteBlockedReason = deleteAuth.allowed ? null : deleteAuth.message;
   }
 
   const txActivityByMemberId = new Map<string, string>();
@@ -689,6 +812,172 @@ export async function getAdminCustomerDetail(input: {
       addresses
     },
     orders,
-    transactions
+    transactions,
+    canDelete,
+    deleteBlockedReason
+  };
+}
+
+export async function deleteAdminCustomer(input: {
+  phoneRaw: string;
+  branchScope: string | null;
+}): Promise<DeleteAdminCustomerResult> {
+  const phone = normalizeQueryPhone(input.phoneRaw);
+  if (!phone) {
+    throw new SupabaseAdminError('INVALID_PHONE', 'Numéro de téléphone invalide.', 400);
+  }
+
+  interface DeleteOrderRow {
+    id: string;
+    branch_id: string;
+    status: OrderStatus;
+    customer_name: string;
+    club_member_id: string | null;
+  }
+
+  interface DeleteMemberRow {
+    id: string;
+    member_code: string;
+    full_name: string;
+    phone_e164: string;
+    preferred_branch: string;
+  }
+
+  const [memberRows, ordersByPhone] = await Promise.all([
+    supabaseRest<DeleteMemberRow[]>(
+      `mo_club_members?phone_e164=eq.${encodeURIComponent(
+        phone
+      )}&select=id,member_code,full_name,phone_e164,preferred_branch&limit=1`
+    ),
+    supabaseRest<DeleteOrderRow[]>(
+      `mo_orders?customer_phone_e164=eq.${encodeURIComponent(
+        phone
+      )}&select=id,branch_id,status,customer_name,club_member_id`
+    )
+  ]);
+
+  const member = memberRows[0] || null;
+  let ordersByMember: DeleteOrderRow[] = [];
+  let memberTxs: Array<{ id: number; branch_id: string }> = [];
+
+  if (member) {
+    [ordersByMember, memberTxs] = await Promise.all([
+      supabaseRest<DeleteOrderRow[]>(
+        `mo_orders?club_member_id=eq.${encodeURIComponent(
+          member.id
+        )}&select=id,branch_id,status,customer_name,club_member_id`
+      ),
+      supabaseRest<Array<{ id: number; branch_id: string }>>(
+        `mo_club_transactions?member_id=eq.${encodeURIComponent(member.id)}&select=id,branch_id`
+      )
+    ]);
+  }
+
+  const orderMap = new Map<string, DeleteOrderRow>();
+  for (const order of ordersByPhone) {
+    orderMap.set(order.id, order);
+  }
+  for (const order of ordersByMember) {
+    if (!orderMap.has(order.id)) {
+      orderMap.set(order.id, order);
+    }
+  }
+  const allOrders = Array.from(orderMap.values());
+
+  const auth = evaluateCustomerDeleteAuthorization({
+    member,
+    orders: allOrders,
+    transactions: memberTxs,
+    branchScope: input.branchScope
+  });
+  if (!auth.allowed) {
+    throw new SupabaseAdminError(auth.code, auth.message, auth.status);
+  }
+
+  const customerName =
+    member?.full_name?.trim() || allOrders[0]?.customer_name?.trim() || phone;
+
+  const branchOrderGuard = input.branchScope
+    ? `&branch_id=eq.${encodeURIComponent(input.branchScope)}`
+    : '';
+  const branchMemberGuard = input.branchScope
+    ? `&preferred_branch=eq.${encodeURIComponent(input.branchScope)}`
+    : '';
+
+  // Delete orders first so club_member_id references remain intact during matching.
+  const deletedOrderIds = new Set<string>();
+  if (allOrders.length > 0) {
+    const deletedByPhone = await supabaseRest<Array<{ id: string }>>(
+      `mo_orders?customer_phone_e164=eq.${encodeURIComponent(
+        phone
+      )}${branchOrderGuard}&select=id`,
+      {
+        method: 'DELETE',
+        headers: {
+          Prefer: 'return=representation'
+        }
+      }
+    );
+    if (Array.isArray(deletedByPhone)) {
+      for (const row of deletedByPhone) {
+        if (row?.id) deletedOrderIds.add(row.id);
+      }
+    }
+
+    const remainingIds = allOrders
+      .map((o) => o.id)
+      .filter((id) => !deletedOrderIds.has(id) && UUID_RE.test(id));
+
+    if (remainingIds.length > 0) {
+      const idBatches = chunkArray(remainingIds, 40);
+      for (const batch of idBatches) {
+        const deletedBatch = await supabaseRest<Array<{ id: string }>>(
+          `mo_orders?id=in.(${batch.join(',')})${branchOrderGuard}&select=id`,
+          {
+            method: 'DELETE',
+            headers: {
+              Prefer: 'return=representation'
+            }
+          }
+        );
+        if (Array.isArray(deletedBatch)) {
+          for (const row of deletedBatch) {
+            if (row?.id) deletedOrderIds.add(row.id);
+          }
+        }
+      }
+    }
+  }
+
+  // Delete MO CLUB member second (cascades mo_club_transactions automatically).
+  let deletedMember = false;
+  if (member) {
+    const deletedMemberRows = await supabaseRest<Array<{ id: string }>>(
+      `mo_club_members?id=eq.${encodeURIComponent(member.id)}${branchMemberGuard}&select=id`,
+      {
+        method: 'DELETE',
+        headers: {
+          Prefer: 'return=representation'
+        }
+      }
+    );
+    deletedMember = Array.isArray(deletedMemberRows) && deletedMemberRows.length > 0;
+  }
+
+  if (!deletedMember && deletedOrderIds.size === 0) {
+    throw new SupabaseAdminError(
+      'CUSTOMER_NOT_FOUND',
+      'Client introuvable ou déjà supprimé.',
+      404
+    );
+  }
+
+  return {
+    phoneE164: phone,
+    customerName,
+    deletedMember,
+    memberCode: member?.member_code || null,
+    deletedTransactionsCount: deletedMember ? memberTxs.length : 0,
+    deletedOrdersCount: deletedOrderIds.size
   };
 }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Search,
   Phone,
@@ -16,7 +16,9 @@ import {
   UserRound,
   SlidersHorizontal,
   Plus,
-  Minus
+  Minus,
+  Trash2,
+  AlertTriangle
 } from 'lucide-react';
 import branchesInfo from '../data/branches_info.json';
 import { LOYALTY_CONFIG } from '../lib/loyaltyConfig';
@@ -126,7 +128,8 @@ export const AdminCustomersPanel = ({
   onBranchFilterChange,
   refreshNonce,
   onLoadingChange,
-  onSessionExpired
+  onSessionExpired,
+  onCustomerDeleted
 }) => {
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -161,6 +164,13 @@ export const AdminCustomersPanel = ({
   const [adjustError, setAdjustError] = useState('');
   const [adjustToast, setAdjustToast] = useState('');
 
+  const [panelToast, setPanelToast] = useState('');
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [pendingDeletePhone, setPendingDeletePhone] = useState(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const deleteConfirmRef = useRef(null);
+
   const [copiedPhone, setCopiedPhone] = useState(null);
 
   // Debounce search input; clear immediately when emptied
@@ -181,6 +191,10 @@ export const AdminCustomersPanel = ({
     setSelectedPhone(null);
     setDetailData(null);
     setDetailError('');
+    setDeleteConfirmOpen(false);
+    setPendingDeletePhone(null);
+    setDeleteError('');
+    setDeleteBusy(false);
   }, [branchFilter, user?.userId]);
 
   const branchQueryParam =
@@ -300,6 +314,30 @@ export const AdminCustomersPanel = ({
     };
   }, [user?.userId, user?.role, selectedPhone, branchQueryParam, refreshNonce, detailRetryTick]);
 
+  // Open inline delete confirmation automatically after shortcut row click finishes loading detail
+  useEffect(() => {
+    if (detailError && pendingDeletePhone) {
+      setPendingDeletePhone(null);
+      return;
+    }
+    if (
+      pendingDeletePhone &&
+      !detailLoading &&
+      detailData?.customer?.phoneE164 === pendingDeletePhone
+    ) {
+      setPendingDeletePhone(null);
+      if (detailData.canDelete !== false) {
+        setDeleteConfirmOpen(true);
+        setDeleteError('');
+        if (typeof window !== 'undefined') {
+          window.requestAnimationFrame(() => {
+            deleteConfirmRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          });
+        }
+      }
+    }
+  }, [pendingDeletePhone, detailData, detailLoading, detailError]);
+
   const handleSelectCustomer = useCallback((customer) => {
     setSelectedPhone(customer.phoneE164);
     setAdjustOpen(false);
@@ -307,6 +345,10 @@ export const AdminCustomersPanel = ({
     setAdjustToast('');
     setAdjustPointsInput('');
     setAdjustNote('');
+    setDeleteConfirmOpen(false);
+    setPendingDeletePhone(null);
+    setDeleteError('');
+    setDeleteBusy(false);
     if (customer.ordersCount === 0 && customer.isClubMember) {
       setDetailTab('club');
     } else {
@@ -316,6 +358,80 @@ export const AdminCustomersPanel = ({
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, []);
+
+  const handleRowDeleteShortcut = useCallback(
+    (customer) => {
+      if (
+        selectedPhone === customer.phoneE164 &&
+        !detailLoading &&
+        detailData?.customer?.phoneE164 === customer.phoneE164
+      ) {
+        if (detailData.canDelete !== false) {
+          setDeleteConfirmOpen(true);
+          setDeleteError('');
+          if (typeof window !== 'undefined') {
+            window.requestAnimationFrame(() => {
+              deleteConfirmRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            });
+          }
+        }
+        return;
+      }
+
+      handleSelectCustomer(customer);
+      setPendingDeletePhone(customer.phoneE164);
+    },
+    [selectedPhone, detailLoading, detailData, handleSelectCustomer]
+  );
+
+  const handleConfirmDelete = async () => {
+    if (!detailCustomer?.phoneE164 || deleteBusy) return;
+    setDeleteBusy(true);
+    setDeleteError('');
+    setPanelToast('');
+
+    try {
+      const res = await fetch('/api/admin/customers/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: detailCustomer.phoneE164 })
+      });
+      if (res.status === 401) {
+        onSessionExpired?.();
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        setDeleteError(data.error || 'Suppression impossible.');
+        return;
+      }
+
+      const deletedParts = [];
+      if (data.deletedMember) deletedParts.push('carte MO CLUB');
+      if (data.deletedOrdersCount > 0) {
+        deletedParts.push(
+          `${data.deletedOrdersCount} commande${data.deletedOrdersCount > 1 ? 's' : ''}`
+        );
+      }
+
+      setPanelToast(
+        `Client « ${data.customerName || detailCustomer.name} » supprimé définitivement${
+          deletedParts.length ? ` (${deletedParts.join(' + ')})` : ''
+        }.`
+      );
+      setSelectedPhone(null);
+      setDetailData(null);
+      setDeleteConfirmOpen(false);
+      setPendingDeletePhone(null);
+      setDeleteError('');
+      setListRetryTick((t) => t + 1);
+      onCustomerDeleted?.();
+    } catch {
+      setDeleteError('Erreur réseau lors de la suppression.');
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   const handleAdjustSubmit = async (e) => {
     e.preventDefault();
@@ -557,6 +673,27 @@ export const AdminCustomersPanel = ({
         </div>
       </section>
 
+      {panelToast && (
+        <div
+          role="status"
+          data-customers-toast="true"
+          className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-900 flex items-center justify-between gap-3"
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <Check className="w-4 h-4 shrink-0 text-emerald-700" aria-hidden="true" />
+            <span className="break-words">{panelToast}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setPanelToast('')}
+            aria-label="Fermer la notification"
+            className="min-h-[44px] min-w-[44px] rounded-[4px] hover:bg-emerald-100 text-emerald-900 inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15110D]"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {errorMsg && (
         <div
           role="alert"
@@ -648,6 +785,11 @@ export const AdminCustomersPanel = ({
                   0,
                   (customer.visitsCount || 0) - (customer.completedOrdersCount || 0)
                 );
+                const isRowMultiBranchForBranch =
+                  user?.role === 'branch' &&
+                  ((Array.isArray(customer.branches) &&
+                    customer.branches.some((b) => b !== user.branchId)) ||
+                    (customer.primaryBranch && customer.primaryBranch !== user.branchId));
 
                 return (
                   <div
@@ -739,6 +881,19 @@ export const AdminCustomersPanel = ({
                       >
                         <Phone className="w-4 h-4" aria-hidden="true" />
                       </a>
+
+                      {!isRowMultiBranchForBranch && (
+                        <button
+                          type="button"
+                          onClick={() => handleRowDeleteShortcut(customer)}
+                          data-customer-row-delete={customer.phoneE164}
+                          aria-label={`Supprimer ${customer.name}`}
+                          title={`Supprimer ${customer.name}`}
+                          className="hidden sm:inline-flex w-11 h-11 min-h-[44px] min-w-[44px] rounded-[4px] bg-[#FBFAF7] hover:bg-rose-50 text-[#625B51] hover:text-rose-700 border border-[#171411]/15 hover:border-rose-200 items-center justify-center cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15110D]"
+                        >
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      )}
 
                       <span
                         aria-hidden="true"
@@ -1284,6 +1439,101 @@ export const AdminCustomersPanel = ({
                         </div>
                       );
                     })}
+                  </div>
+                )}
+              </div>
+
+              {/* Permanent Customer Removal */}
+              <div className="pt-3 border-t border-[#171411]/10 space-y-2.5">
+                {detailData?.canDelete === false ? (
+                  <p
+                    data-customer-delete-blocked="true"
+                    className="rounded-xl bg-[#F1EEE7] border border-[#171411]/10 px-3.5 py-2.5 text-xs font-medium text-[#4F483F]"
+                  >
+                    {detailData.deleteBlockedReason ||
+                      "Ce client a de l'activité dans plusieurs agences. Seul le Super-Admin HQ peut le supprimer."}
+                  </p>
+                ) : !deleteConfirmOpen ? (
+                  <button
+                    type="button"
+                    data-customer-delete-toggle="true"
+                    onClick={() => {
+                      setDeleteConfirmOpen(true);
+                      setDeleteError('');
+                    }}
+                    className="min-h-[44px] w-full px-3.5 py-2 rounded-[4px] bg-white hover:bg-rose-50 text-rose-800 border border-rose-200 font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15110D]"
+                  >
+                    <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Supprimer ce client</span>
+                  </button>
+                ) : (
+                  <div
+                    ref={deleteConfirmRef}
+                    data-customer-delete-confirm="true"
+                    className="rounded-xl bg-rose-50 border border-rose-200 p-4 space-y-3"
+                  >
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle
+                        className="w-4 h-4 text-rose-700 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <p className="text-sm font-bold text-rose-950 leading-snug">
+                        Supprimer définitivement <bdi>{detailCustomer.name}</bdi> ?
+                      </p>
+                    </div>
+
+                    <div className="text-xs text-rose-900 space-y-1">
+                      {detailCustomer.isClubMember && (
+                        <p>
+                          • Carte MO CLUB ({detailCustomer.memberCode} ·{' '}
+                          {detailCustomer.pointsBalance.toLocaleString('fr-FR')} pts) et son historique de points
+                        </p>
+                      )}
+                      {detailCustomer.ordersCount > 0 && (
+                        <p>
+                          • {detailCustomer.ordersCount} commande(s) de livraison (
+                          {detailCustomer.totalSpentDzd.toLocaleString('fr-FR')} DA)
+                        </p>
+                      )}
+                      {detailCustomer.activeOrdersCount > 0 && (
+                        <p className="font-bold">
+                          Attention : {detailCustomer.activeOrdersCount} commande(s) en cours seront aussi supprimées.
+                        </p>
+                      )}
+                      <p>Cette action est définitive et irréversible.</p>
+                    </div>
+
+                    {deleteError && (
+                      <p
+                        role="alert"
+                        className="rounded-lg bg-white border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-900"
+                      >
+                        {deleteError}
+                      </p>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={deleteBusy}
+                        onClick={() => {
+                          setDeleteConfirmOpen(false);
+                          setDeleteError('');
+                        }}
+                        className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-white hover:bg-[#F1EEE7] disabled:opacity-50 text-[#171411] border border-[#171411]/15 font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15110D]"
+                      >
+                        Annuler
+                      </button>
+                      <button
+                        type="button"
+                        data-customer-delete-submit="true"
+                        disabled={deleteBusy}
+                        onClick={handleConfirmDelete}
+                        className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15110D]"
+                      >
+                        {deleteBusy ? 'Suppression...' : 'Confirmer la suppression'}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

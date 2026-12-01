@@ -9,7 +9,6 @@ import {
   Minus,
   ArrowUpRight,
   ShoppingBag,
-  Share2,
   Navigation,
   Send,
   Gift,
@@ -58,8 +57,6 @@ export const OrderModal = ({
   onSelectBranch,
   lang = 'fr'
 }) => {
-  const [copied, setCopied] = useState(false);
-  const [shared, setShared] = useState(false);
   const [copiedBranchId, setCopiedBranchId] = useState(null);
   const [activeBranchId, setActiveBranchId] = useState(preferredBranchId || 'oran');
 
@@ -77,8 +74,6 @@ export const OrderModal = ({
   const [trackedOrder, setTrackedOrder] = useState(null);
 
   const branchCopyTimeoutRef = useRef(null);
-  const copyTimeoutRef = useRef(null);
-  const shareTimeoutRef = useRef(null);
   const closeBtnRef = useRef(null);
   const previousFocusRef = useRef(null);
   const wasOpenRef = useRef(false);
@@ -225,14 +220,10 @@ export const OrderModal = ({
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
-      setCopied(false);
-      setShared(false);
       setCopiedBranchId(null);
       setFormError('');
       if (step === 'confirm') setStep('form');
       if (branchCopyTimeoutRef.current) clearTimeout(branchCopyTimeoutRef.current);
-      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
-      if (shareTimeoutRef.current) clearTimeout(shareTimeoutRef.current);
     }
     return () => {
       document.body.style.overflow = '';
@@ -242,8 +233,6 @@ export const OrderModal = ({
   useEffect(() => {
     return () => {
       clearTimeout(branchCopyTimeoutRef.current);
-      clearTimeout(copyTimeoutRef.current);
-      clearTimeout(shareTimeoutRef.current);
     };
   }, []);
 
@@ -453,66 +442,6 @@ export const OrderModal = ({
       localStorage.removeItem(ACTIVE_ORDER_STORAGE_KEY);
     } catch {
       // Ignore storage error
-    }
-  };
-
-  const buildOrderSummaryText = () => {
-    const lines = orderLines.map(
-      (c) => `• ${c.quantity}x ${c.item.name} (${((c.item.priceNum || 0) * c.quantity).toLocaleString()} DA)`
-    );
-    lines.push(`\n${(t.menu?.total || 'Total').toUpperCase()}: ${effectiveTotal.toLocaleString()} DA`);
-    lines.push(
-      `\n${t.menu?.receiptFooter || 'Commande MO PIZZA — https://mopizzarestaurants.vercel.app/'}`
-    );
-    return lines.join('\n');
-  };
-
-  const handleCopyOrder = async () => {
-    if (orderLines.length === 0) return;
-    const ok = await copyTextToClipboard(buildOrderSummaryText());
-    if (ok) {
-      trackEvent('order_copy_receipt', {
-        items_count: orderLines.length,
-        cart_total: effectiveTotal
-      });
-      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
-      setCopied(true);
-      copyTimeoutRef.current = setTimeout(() => setCopied(false), 2500);
-    }
-  };
-
-  const handleShareOrder = async () => {
-    if (orderLines.length === 0) return;
-    const summaryText = buildOrderSummaryText();
-    const title = t.menu?.receiptHeader || 'Commande MO PIZZA';
-
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title, text: summaryText });
-        trackEvent('order_share', {
-          method: 'native_share',
-          items_count: orderLines.length,
-          cart_total: effectiveTotal
-        });
-        if (shareTimeoutRef.current) clearTimeout(shareTimeoutRef.current);
-        setShared(true);
-        shareTimeoutRef.current = setTimeout(() => setShared(false), 2500);
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
-    }
-
-    const ok = await copyTextToClipboard(summaryText);
-    if (ok) {
-      trackEvent('order_share', {
-        method: 'clipboard',
-        items_count: orderLines.length,
-        cart_total: effectiveTotal
-      });
-      if (shareTimeoutRef.current) clearTimeout(shareTimeoutRef.current);
-      setShared(true);
-      shareTimeoutRef.current = setTimeout(() => setShared(false), 2500);
     }
   };
 
@@ -1069,41 +998,13 @@ export const OrderModal = ({
               {hasOrderItems && renderUpsellStrip()}
 
               {isCartMode && (
-                <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-[#F1EEE7] rounded-xl border border-[#171411]/10">
-                  <div>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-[#625B51] block">
-                      {t.menu?.total || 'Total'}
-                    </span>
-                    <span className="text-xl font-mono font-bold text-[#171411]" dir="ltr">
-                      {totalPrice.toLocaleString(numLocale)} DA
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      data-copy-order="true"
-                      onClick={handleCopyOrder}
-                      className="inline-flex items-center gap-1.5 min-h-[44px] bg-white hover:bg-[#FBFAF7] text-[#171411] font-sans text-[13px] uppercase px-3 py-2 rounded-[4px] transition-colors border border-[#171411]/15 font-bold cursor-pointer"
-                    >
-                      {copied ? (
-                        <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-                      ) : (
-                        <Copy className="w-4 h-4" aria-hidden="true" />
-                      )}
-                      <span>{copied ? t.menu?.copiedReceipt || 'Copié !' : t.menu?.copyReceipt || 'Copier'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      data-share-order="true"
-                      onClick={handleShareOrder}
-                      className="inline-flex items-center gap-1.5 min-h-[44px] bg-[#171411] hover:bg-[#C4490B] text-white font-sans text-[13px] uppercase px-3 py-2 rounded-[4px] transition-colors font-bold cursor-pointer"
-                    >
-                      {shared ? <Check className="w-4 h-4" aria-hidden="true" /> : <Share2 className="w-4 h-4" aria-hidden="true" />}
-                      <span>{shared ? t.menu?.sharedOrder || 'Partagé !' : t.menu?.shareOrder || 'Partager'}</span>
-                    </button>
-                  </div>
+                <div className="flex items-center justify-between gap-3 px-4 py-3.5 bg-[#F1EEE7] rounded-xl border border-[#171411]/10">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#625B51]">
+                    {t.menu?.total || 'Total'}
+                  </span>
+                  <span className="text-xl font-mono font-bold text-[#171411] tabular-nums" dir="ltr">
+                    {totalPrice.toLocaleString(numLocale)} DA
+                  </span>
                 </div>
               )}
             </>
