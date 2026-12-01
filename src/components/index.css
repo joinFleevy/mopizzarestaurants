@@ -137,13 +137,45 @@ body {
   animation: mo-tray-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes mo-drawer-up {
+  from {
+    opacity: 0.9;
+    transform: translate3d(0, 22px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.mo-drawer-up {
+  animation: mo-drawer-up 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes mo-chat-highlight {
+  0%,
+  100% {
+    box-shadow: 4px 4px 0px #000000;
+  }
+  30%,
+  70% {
+    box-shadow: 0 0 0 4px #F4BC2E, 6px 6px 0px #ED732D;
+  }
+}
+
+.mo-chat-highlight {
+  animation: mo-chat-highlight 1.6s ease-out 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mo-header-in,
   .mo-fade-up,
   .mo-marquee-track,
   .mo-modal-up,
   .mo-backdrop-in,
-  .mo-tray-up {
+  .mo-tray-up,
+  .mo-drawer-up,
+  .mo-chat-highlight {
     animation: none !important;
     transition-duration: 0.01ms !important;
   }

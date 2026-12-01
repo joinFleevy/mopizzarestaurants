@@ -4,7 +4,7 @@ import { locales } from './locales.js';
 import { useCart } from './CartContext.jsx';
 import branchesInfo from '../data/branches_info.json';
 import menuData from '../data/menu.json';
-import { getBranchStatus } from '../utils/businessHours.js';
+import { useBranchStatus } from '../utils/businessHours.js';
 import { copyTextToClipboard } from '../utils/clipboard.js';
 import { trackEvent } from '../utils/analytics.js';
 
@@ -34,7 +34,7 @@ export const OrderModal = ({
   const { cart, totalPrice, updateQuantity, clearCart, addToCart, getItemQuantity } = useCart();
   const t = locales[lang];
   const isRtl = lang === 'ar';
-  const { isOpen: isBranchOpen } = getBranchStatus();
+  const { isOpen: isBranchOpen } = useBranchStatus();
   const statusLabels = t.menu?.status || {};
 
   const upsellItems = [
@@ -232,7 +232,7 @@ export const OrderModal = ({
             <img
               src={item.image}
               alt={item.name}
-              className="w-10 h-10 rounded-lg object-cover border border-black bg-black shrink-0"
+              className="w-10 h-10 rounded-lg object-cover border border-black bg-[#F3EBDC] shrink-0"
               width="40"
               height="40"
             />
@@ -319,7 +319,7 @@ export const OrderModal = ({
         </div>
 
         {/* Scrollable Middle Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-7 py-4">
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-7 pt-4 pb-6">
           {/* Mode A: Multi-item Cart Summary */}
           {isCartMode && (
             <div className="mb-3">
@@ -344,7 +344,7 @@ export const OrderModal = ({
                         <img
                           src={entry.item.image || '/images/menu/margarita.webp'}
                           alt={entry.item.name}
-                          className="w-12 h-12 rounded-xl object-cover shrink-0 border-2 border-black bg-black"
+                          className="w-12 h-12 rounded-xl object-cover shrink-0 border-2 border-black bg-[#F3EBDC]"
                         />
                         <div className="min-w-0">
                           <h3 className="font-display uppercase text-sm sm:text-base text-black truncate">
@@ -393,7 +393,7 @@ export const OrderModal = ({
               {renderUpsellStrip()}
 
               {/* Grand Total Row with Copy + 1-Tap Share */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 bg-mo-yellow border-2 border-black rounded-2xl mb-3 shadow-[3px_3px_0px_#000]">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 bg-mo-yellow border-2 border-black rounded-2xl mb-4 shadow-[3px_3px_0px_#000]">
                 <div>
                   <span className="text-xs font-mono uppercase tracking-wider text-black/80 font-bold block">
                     {t.menu?.total || 'Total'}
@@ -432,7 +432,7 @@ export const OrderModal = ({
           {selectedItem && (
             <>
               <div className="flex items-center gap-3.5 mb-4 p-3.5 bg-white border-2 border-black rounded-2xl">
-                <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0 border-2 border-black bg-black">
+                <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0 border-2 border-black bg-[#F3EBDC]">
                   <img
                     src={selectedItem.image || '/images/menu/margarita.webp'}
                     alt={selectedItem.name}
@@ -488,30 +488,38 @@ export const OrderModal = ({
           className="shrink-0 px-5 sm:px-7 pt-3 pb-4 sm:pb-5 border-t-2 border-black bg-[#FFF9E6]"
         >
           {/* Compact 1-Row Horizontally Scrollable 5-City Selector */}
-          <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1 mb-2.5" data-modal-city-tabs="true">
-            {branches.map((branch) => {
-              const isActive = branch.id === activeBranch.id;
-              const isPref = branch.id === preferredBranchId;
-              return (
-                <button
-                  key={branch.id}
-                  type="button"
-                  data-modal-city-tab={branch.id}
-                  aria-pressed={isActive}
-                  onClick={() => {
-                    setActiveBranchId(branch.id);
-                    onSelectBranch?.(branch.id);
-                  }}
-                  className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-black font-mono text-xs uppercase font-black whitespace-nowrap transition-colors cursor-pointer active:scale-95 ${
-                    isActive
-                      ? 'bg-black text-mo-yellow'
-                      : 'bg-white text-black hover:bg-mo-yellow'
-                  }`}
-                >
-                  {isPref ? `★ ${branch.tabLabel}` : branch.tabLabel}
-                </button>
-              );
-            })}
+          <div className="relative mb-2.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1 pe-7 sm:pe-0" data-modal-city-tabs="true">
+              {branches.map((branch) => {
+                const isActive = branch.id === activeBranch.id;
+                const isPref = branch.id === preferredBranchId;
+                return (
+                  <button
+                    key={branch.id}
+                    type="button"
+                    data-modal-city-tab={branch.id}
+                    aria-pressed={isActive}
+                    onClick={() => {
+                      setActiveBranchId(branch.id);
+                      onSelectBranch?.(branch.id);
+                    }}
+                    className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-black font-mono text-xs uppercase font-black whitespace-nowrap transition-colors cursor-pointer active:scale-95 ${
+                      isActive
+                        ? 'bg-black text-mo-yellow'
+                        : 'bg-white text-black hover:bg-mo-yellow'
+                    }`}
+                  >
+                    {isPref ? `★ ${branch.tabLabel}` : branch.tabLabel}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-y-0 end-0 w-7 sm:hidden ${
+                isRtl ? 'bg-gradient-to-r' : 'bg-gradient-to-l'
+              } from-[#FFF9E6] to-transparent`}
+            />
           </div>
 
           {/* Full-width Always-Visible Primary Call Button */}

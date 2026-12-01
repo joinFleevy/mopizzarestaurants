@@ -1,3 +1,5 @@
+import { useState, useEffect } from 'react';
+
 /**
  * Business hours utility for MO PIZZA restaurants.
  * Branches are open 7 days a week: 11:30 AM to 01:00 AM (next morning) in Algeria Time (Africa/Algiers, UTC+1).
@@ -30,4 +32,30 @@ export function getBranchStatus() {
     // Graceful fallback: assume open during daytime hours
     return { isOpen: true, timeString: '12:00' };
   }
+}
+
+const DEFAULT_BRANCH_STATUS = {
+  isOpen: true,
+  timeString: '12:00',
+  isHydrated: false
+};
+
+/**
+ * Hydration-safe hook for client status badges:
+ * keeps SSR/initial client render identical, then updates to live Africa/Algiers time on mount.
+ */
+export function useBranchStatus() {
+  const [status, setStatus] = useState(DEFAULT_BRANCH_STATUS);
+
+  useEffect(() => {
+    const syncStatus = () => {
+      setStatus({ ...getBranchStatus(), isHydrated: true });
+    };
+
+    syncStatus();
+    const interval = setInterval(syncStatus, 60000);
+    return () => clearInterval(interval);
+  }, []);
+
+  return status;
 }

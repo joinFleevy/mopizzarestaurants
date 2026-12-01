@@ -15,6 +15,8 @@ import { Footer } from './Footer.jsx';
 import { MobileActionBar } from './MobileActionBar.jsx';
 import { FloatingOrderTray } from './FloatingOrderTray.jsx';
 import { OrderModal } from './OrderModal.jsx';
+import { ClubSection } from './ClubSection.jsx';
+import { ChatLauncher } from './ChatLauncher.jsx';
 
 export const LangContext = createContext('fr');
 
@@ -23,6 +25,7 @@ function MainApp() {
   const [selectedOrderItem, setSelectedOrderItem] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [preferredBranchId, setPreferredBranchId] = useState(null);
+  const [menuCategory, setMenuCategory] = useState('all');
   const { isCartModalOpen, closeCart } = useCart();
 
   useEffect(() => {
@@ -88,6 +91,19 @@ function MainApp() {
     closeCart();
   };
 
+  const handleFocusMenuItem = (itemId) => {
+    setMenuCategory('all');
+    window.setTimeout(() => {
+      const targetEl = document.querySelector(`[data-menu-item="${CSS.escape(itemId)}"]`);
+      if (!targetEl) return;
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetEl.classList.add('mo-chat-highlight');
+      window.setTimeout(() => {
+        targetEl.classList.remove('mo-chat-highlight');
+      }, 1700);
+    }, 90);
+  };
+
   const isAnyModalOpen = isModalOpen || isCartModalOpen;
 
   return (
@@ -103,14 +119,27 @@ function MainApp() {
           onQuickCallBranch={handleQuickCallBranch}
         />
         <Marquee />
-        <MenuSection onSelectItem={(item) => handleOpenOrder(item)} />
+        <MenuSection
+          onSelectItem={(item) => handleOpenOrder(item)}
+          activeCategory={menuCategory}
+          onCategoryChange={setMenuCategory}
+        />
         <FoodShowcase onOpenOrder={() => handleOpenOrder(null)} />
         <Locations preferredBranchId={preferredBranchId} onSelectBranch={handleSelectBranch} />
+        <ClubSection preferredBranchId={preferredBranchId} onSelectBranch={handleSelectBranch} />
         <Reviews />
         <Footer />
 
         {/* Floating Order Tray (Desktop only; Mobile uses MobileActionBar to avoid screen blocking) */}
         <FloatingOrderTray t={t} isRtl={isRtl} />
+
+        {/* Lazy-loaded Rich-Card AI Chatbot */}
+        <ChatLauncher
+          onOpenOrder={() => handleOpenOrder(null)}
+          onSelectBranch={handleSelectBranch}
+          onFocusMenuItem={handleFocusMenuItem}
+          hideLauncher={isAnyModalOpen}
+        />
 
         {/* Mobile Sticky Quick Action Bar */}
         <MobileActionBar onOpenOrder={() => handleOpenOrder(null)} t={t} isRtl={isRtl} />

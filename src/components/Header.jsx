@@ -2,13 +2,13 @@ import React from 'react';
 import { PhoneCall, ShoppingBag } from 'lucide-react';
 import { locales } from './locales.js';
 import { useCart } from './CartContext.jsx';
-import { getBranchStatus } from '../utils/businessHours.js';
+import { useBranchStatus } from '../utils/businessHours.js';
 
 export const Header = ({ lang, setLang, onOpenOrder }) => {
   const t = locales[lang];
   const isRtl = lang === 'ar';
   const { totalItems, totalPrice } = useCart();
-  const { isOpen } = getBranchStatus();
+  const { isOpen } = useBranchStatus();
 
   return (
     <header
@@ -46,7 +46,18 @@ export const Header = ({ lang, setLang, onOpenOrder }) => {
         </div>
       </a>
 
-      <div className="flex items-center gap-3 sm:gap-4">
+      <div className="flex items-center gap-2.5 sm:gap-3.5">
+        <a
+          href="#club"
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById('club')?.scrollIntoView({ behavior: 'smooth' });
+          }}
+          className="hidden lg:inline-flex items-center justify-center min-h-[44px] bg-white hover:bg-mo-yellow text-black font-sans font-black text-xs uppercase tracking-wider px-3.5 py-2.5 rounded-xl border-2 border-black transition-all active:scale-95 whitespace-nowrap"
+        >
+          <span>{t.nav?.club || 'MO CLUB'}</span>
+        </a>
+
         {/* Quick order CTA in header (primary focal point with offset shadow) */}
         <button
           type="button"

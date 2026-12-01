@@ -3,7 +3,7 @@ import { MapPin, Phone, Copy, Check, ArrowUpRight } from 'lucide-react';
 import { LangContext } from './App.jsx';
 import { locales } from './locales.js';
 import branchesInfo from '../data/branches_info.json';
-import { getBranchStatus } from '../utils/businessHours.js';
+import { useBranchStatus } from '../utils/businessHours.js';
 import { copyTextToClipboard } from '../utils/clipboard.js';
 import { trackEvent } from '../utils/analytics.js';
 
@@ -12,7 +12,7 @@ export const Locations = ({ preferredBranchId, onSelectBranch }) => {
   const t = locales[lang].locations;
   const statusLabels = locales[lang].menu?.status || {};
   const isRtl = lang === 'ar';
-  const { isOpen } = getBranchStatus();
+  const { isOpen } = useBranchStatus();
 
   const branches = branchesInfo.map((b) => ({
     city: t.cities[b.id] || b.city,

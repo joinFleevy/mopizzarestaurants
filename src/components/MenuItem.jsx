@@ -51,7 +51,7 @@ export const MenuItem = ({ item, isVip, t, isRtl, lang = 'fr', onSelect, viewMod
           onClick={() => onSelect(item)}
         >
           {/* Compact Thumbnail */}
-          <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border-2 border-black bg-black shrink-0">
+          <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border-2 border-black bg-[#F3EBDC] shrink-0">
             <img
               src={item.image || '/images/menu/margarita.webp'}
               alt={item.name}
@@ -157,7 +157,7 @@ export const MenuItem = ({ item, isVip, t, isRtl, lang = 'fr', onSelect, viewMod
       {/* Full-bleed Food Photo Frame */}
       <div
         onClick={() => onSelect(item)}
-        className="relative aspect-[4/3] w-full overflow-hidden bg-black border-b-2 border-black cursor-pointer"
+        className="relative aspect-[4/3] w-full overflow-hidden bg-[#F3EBDC] border-b-2 border-black cursor-pointer"
       >
         <img
           src={item.image || '/images/menu/margarita.webp'}

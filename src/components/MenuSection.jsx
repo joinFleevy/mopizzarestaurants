@@ -6,9 +6,18 @@ import menuData from '../data/menu.json';
 import { MenuItem } from './MenuItem.jsx';
 import { trackEvent } from '../utils/analytics.js';
 
-export const MenuSection = ({ onSelectItem }) => {
-  const [activeCategory, setActiveCategory] = useState('all');
+export const MenuSection = ({
+  onSelectItem,
+  activeCategory: controlledCategory,
+  onCategoryChange
+}) => {
+  const [internalCategory, setInternalCategory] = useState('all');
   const [viewMode, setViewMode] = useState('grid');
+  const activeCategory = controlledCategory ?? internalCategory;
+  const setActiveCategory = (nextCategory) => {
+    setInternalCategory(nextCategory);
+    onCategoryChange?.(nextCategory);
+  };
   const lang = useContext(LangContext);
   const isRtl = lang === 'ar';
   const t = locales[lang].menu;
@@ -75,33 +84,41 @@ export const MenuSection = ({ onSelectItem }) => {
         <div className="sticky top-[74px] sm:top-[82px] md:top-[78px] z-30 bg-[#FFFDF5]/95 backdrop-blur-md py-2.5 sm:py-3 -mx-4 sm:-mx-6 md:-mx-12 px-4 sm:px-6 md:px-12 border-y-2 border-black mb-10 md:mb-14 shadow-sm">
           <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
             {/* Category Filter Tabs */}
-            <div className="flex items-center gap-2 sm:gap-2.5 overflow-x-auto hide-scrollbar py-1">
-              {categories.map((cat) => {
-                const Icon = cat.icon;
-                const isActive = activeCategory === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveCategory(cat.id);
-                      trackEvent('menu_category_filter', { category: cat.id });
-                      const menuEl = document.getElementById('menu');
-                      if (menuEl && menuEl.getBoundingClientRect().top < 0) {
-                        menuEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      }
-                    }}
-                    className={`flex-shrink-0 inline-flex items-center gap-1.5 sm:gap-2 min-h-[44px] px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl font-mono text-xs sm:text-sm uppercase tracking-wider font-black transition-all duration-200 active:scale-95 cursor-pointer border-2 border-black ${
-                      isActive
-                        ? 'bg-mo-orange text-black shadow-[3px_3px_0px_#000]'
-                        : 'bg-white text-black hover:bg-mo-yellow'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-black shrink-0" aria-hidden="true" />
-                    <span className="whitespace-nowrap">{cat.label}</span>
-                  </button>
-                );
-              })}
+            <div className="relative flex-1 min-w-0">
+              <div className="flex items-center gap-2 sm:gap-2.5 overflow-x-auto hide-scrollbar py-1 pe-6 sm:pe-0">
+                {categories.map((cat) => {
+                  const Icon = cat.icon;
+                  const isActive = activeCategory === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveCategory(cat.id);
+                        trackEvent('menu_category_filter', { category: cat.id });
+                        const menuEl = document.getElementById('menu');
+                        if (menuEl && menuEl.getBoundingClientRect().top < 0) {
+                          menuEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                      }}
+                      className={`flex-shrink-0 inline-flex items-center gap-1.5 sm:gap-2 min-h-[44px] px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl font-mono text-xs sm:text-sm uppercase tracking-wider font-black transition-all duration-200 active:scale-95 cursor-pointer border-2 border-black ${
+                        isActive
+                          ? 'bg-mo-orange text-black shadow-[3px_3px_0px_#000]'
+                          : 'bg-white text-black hover:bg-mo-yellow'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-black shrink-0" aria-hidden="true" />
+                      <span className="whitespace-nowrap">{cat.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-y-0 end-0 w-7 sm:hidden ${
+                  isRtl ? 'bg-gradient-to-r' : 'bg-gradient-to-l'
+                } from-[#FFFDF5] to-transparent`}
+              />
             </div>
 
             {/* View Mode Toggle: Grid Cards vs Compact List */}

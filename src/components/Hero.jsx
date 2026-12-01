@@ -3,7 +3,7 @@ import { Phone, PhoneCall, Utensils, ArrowUpRight, Play, Pause } from 'lucide-re
 import { LangContext } from './App.jsx';
 import { locales } from './locales.js';
 import branchesInfo from '../data/branches_info.json';
-import { getBranchStatus } from '../utils/businessHours.js';
+import { useBranchStatus } from '../utils/businessHours.js';
 import { trackEvent } from '../utils/analytics.js';
 
 const ORDERED_BRANCH_IDS = ['oran', 'kouba', 'sidiyahia', 'batna', 'mostaganem'];
@@ -14,7 +14,7 @@ export const Hero = ({ onOpenOrder, preferredBranchId, onQuickCallBranch }) => {
   const locationLabels = locales[lang].locations || {};
   const statusLabels = locales[lang].menu?.status || {};
   const isRtl = lang === 'ar';
-  const { isOpen } = getBranchStatus();
+  const { isOpen } = useBranchStatus();
 
   const videoRef = useRef(null);
   const [saveDataMode, setSaveDataMode] = useState(false);
@@ -226,7 +226,7 @@ export const Hero = ({ onOpenOrder, preferredBranchId, onQuickCallBranch }) => {
           {/* Floating Mascot Stamp */}
           <div
             data-hero-mascot="true"
-            className="absolute bottom-5 end-5 sm:bottom-6 sm:end-6 w-24 h-24 sm:w-32 sm:h-32 md:w-36 md:h-36 rounded-2xl bg-mo-orange border-3 border-black shadow-[4px_4px_0px_#000] flex items-center justify-center overflow-hidden rotate-2 hover:scale-105 hover:rotate-3 transition-transform duration-200"
+            className="absolute top-3 end-3 sm:top-4 sm:end-4 md:top-auto md:bottom-6 md:end-6 w-20 h-20 sm:w-28 sm:h-28 md:w-36 md:h-36 rounded-2xl bg-mo-orange border-3 border-black shadow-[4px_4px_0px_#000] flex items-center justify-center overflow-hidden rotate-2 hover:scale-105 hover:rotate-3 transition-transform duration-200"
           >
             <img
               src="/logo.svg"
