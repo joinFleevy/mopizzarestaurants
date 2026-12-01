@@ -162,6 +162,44 @@ body {
   }
 }
 
+@keyframes mo-nudge-pop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes mo-mascot-wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  22% {
+    transform: rotate(-9deg) scale(1.08);
+  }
+  48% {
+    transform: rotate(8deg) scale(1.06);
+  }
+  74% {
+    transform: rotate(-4deg) scale(1.02);
+  }
+}
+
+@keyframes mo-nudge-ring {
+  0% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+}
+
 .mo-header-in {
   animation: mo-header-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -195,6 +233,18 @@ body {
   animation: mo-chat-highlight 1.6s ease-out 1;
 }
 
+.mo-nudge-pop {
+  animation: mo-nudge-pop 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.mo-mascot-wiggle {
+  animation: mo-mascot-wiggle 0.68s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.mo-nudge-ring {
+  animation: mo-nudge-ring 1.15s cubic-bezier(0.16, 1, 0.3, 1) 2 both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -206,7 +256,10 @@ body {
   .mo-backdrop-in,
   .mo-tray-up,
   .mo-drawer-up,
-  .mo-chat-highlight {
+  .mo-chat-highlight,
+  .mo-nudge-pop,
+  .mo-mascot-wiggle,
+  .mo-nudge-ring {
     animation: none !important;
     transition-duration: 0.01ms !important;
   }
