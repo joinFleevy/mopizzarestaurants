@@ -25,10 +25,18 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     );
   }
 
-  let body: { fullName?: unknown; phone?: unknown; branchId?: unknown };
+  let body: {
+    fullName?: unknown;
+    firstName?: unknown;
+    lastName?: unknown;
+    phone?: unknown;
+    branchId?: unknown;
+  };
   try {
     body = (await request.json()) as {
       fullName?: unknown;
+      firstName?: unknown;
+      lastName?: unknown;
       phone?: unknown;
       branchId?: unknown;
     };
@@ -39,7 +47,10 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     });
   }
 
-  const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
+  const firstName = typeof body.firstName === 'string' ? body.firstName.trim() : '';
+  const lastName = typeof body.lastName === 'string' ? body.lastName.trim() : '';
+  const explicitFullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
+  const fullName = explicitFullName || [firstName, lastName].filter(Boolean).join(' ').trim();
   const rawPhone = typeof body.phone === 'string' ? body.phone.trim() : '';
   const rawBranch = typeof body.branchId === 'string' ? body.branchId.trim() : '';
 
@@ -58,7 +69,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   if (fullName.length < 2 || fullName.length > 60) {
     return new Response(
       JSON.stringify({
-        error: 'Veuillez saisir votre nom complet (2 à 60 caractères).',
+        error: 'Veuillez saisir votre nom et prénom (2 à 60 caractères).',
         code: 'INVALID_NAME'
       }),
       { status: 400, headers: { 'Content-Type': 'application/json' } }

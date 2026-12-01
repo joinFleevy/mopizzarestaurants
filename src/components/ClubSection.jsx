@@ -44,9 +44,9 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [mode, setMode] = useState('join');
-  const [fullName, setFullName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [firstName, setFirstName] = useState('');
   const [phone, setPhone] = useState('');
-  const [branchId, setBranchId] = useState(preferredBranchId || 'oran');
   const [lookupQuery, setLookupQuery] = useState('');
 
   const [member, setMember] = useState(null);
@@ -72,12 +72,6 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
       clearTimeout(downloadTimeoutRef.current);
     };
   }, []);
-
-  useEffect(() => {
-    if (preferredBranchId && branchesInfo.some((b) => b.id === preferredBranchId)) {
-      setBranchId(preferredBranchId);
-    }
-  }, [preferredBranchId]);
 
   const fetchMemberByQuery = async (query, silent = false) => {
     if (!query) return;
@@ -183,6 +177,8 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isAppleModalOpen]);
 
+  const combinedName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
+
   const handleEnroll = async (e) => {
     e.preventDefault();
     if (isLoading) return;
@@ -190,14 +186,21 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
     setAlreadyEnrolledNotice(false);
     setIsLoading(true);
 
+    const fallbackBranch =
+      preferredBranchId && branchesInfo.some((b) => b.id === preferredBranchId)
+        ? preferredBranchId
+        : undefined;
+
     try {
       const res = await fetch('/api/club/enroll', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fullName: fullName.trim(),
+          lastName: lastName.trim(),
+          firstName: firstName.trim(),
+          fullName: combinedName,
           phone: phone.trim(),
-          branchId
+          ...(fallbackBranch ? { branchId: fallbackBranch } : {})
         })
       });
       const data = await res.json();
@@ -213,7 +216,6 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
       setTransactions(Array.isArray(data.transactions) ? data.transactions : []);
       setGoogleWalletUrl(data.googleWalletUrl || null);
       localStorage.setItem(STORAGE_CLUB_CODE, data.member.member_code);
-      onSelectBranch?.(data.member.preferred_branch);
       trackEvent('club_enroll', {
         branch: data.member.preferred_branch,
         existing: Boolean(data.isExisting)
@@ -359,7 +361,7 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
     return sub ? `${city} (${sub})` : city;
   };
 
-  const displayMemberName = member?.full_name || fullName.trim() || 'Amine Benali';
+  const displayMemberName = member?.full_name || combinedName || 'Amine Benali';
   const displayMemberCode = member?.member_code || 'MO-20260001';
   const displayPoints = member ? member.points_balance : WELCOME_BONUS;
   const progressClassicPct = Math.min(100, Math.round((displayPoints / CLASSIC_GOAL) * 100));
@@ -497,66 +499,68 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
 
                 {mode === 'join' ? (
                   <form onSubmit={handleEnroll} className="space-y-4">
-                    <div>
-                      <label
-                        htmlFor="club-fullname"
-                        className="block text-[13px] font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
-                      >
-                        {clubT.fullNameLabel}
-                      </label>
-                      <input
-                        id="club-fullname"
-                        type="text"
-                        required
-                        minLength={2}
-                        maxLength={60}
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder={clubT.fullNamePlaceholder}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-sans text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
-                      />
-                    </div>
-
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
                         <label
-                          htmlFor="club-phone"
+                          htmlFor="club-lastname"
                           className="block text-[13px] font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
                         >
-                          {clubT.phoneLabel}
+                          {clubT.lastNameLabel || 'Nom'}
                         </label>
                         <input
-                          id="club-phone"
-                          type="tel"
+                          id="club-lastname"
+                          type="text"
                           required
-                          dir="ltr"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder={clubT.phonePlaceholder}
-                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-mono text-base font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
+                          minLength={1}
+                          maxLength={30}
+                          autoComplete="family-name"
+                          value={lastName}
+                          onChange={(e) => setLastName(e.target.value)}
+                          placeholder={clubT.lastNamePlaceholder || 'Ex : Benali'}
+                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-sans text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
                         />
                       </div>
 
                       <div>
                         <label
-                          htmlFor="club-branch"
+                          htmlFor="club-firstname"
                           className="block text-[13px] font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
                         >
-                          {clubT.branchLabel}
+                          {clubT.firstNameLabel || 'Prénom'}
                         </label>
-                        <select
-                          id="club-branch"
-                          value={branchId}
-                          onChange={(e) => setBranchId(e.target.value)}
-                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] border border-[#171411]/16 font-sans text-base font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#ED732D] cursor-pointer"
-                        >
-                          {branchesInfo.map((b) => (
-                            <option key={b.id} value={b.id}>
-                              {getBranchLabel(b.id)}
-                            </option>
-                          ))}
-                        </select>
+                        <input
+                          id="club-firstname"
+                          type="text"
+                          required
+                          minLength={1}
+                          maxLength={30}
+                          autoComplete="given-name"
+                          value={firstName}
+                          onChange={(e) => setFirstName(e.target.value)}
+                          placeholder={clubT.firstNamePlaceholder || 'Ex : Amine'}
+                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-sans text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
+                        />
                       </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="club-phone"
+                        className="block text-[13px] font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
+                      >
+                        {clubT.phoneLabel || 'Numéro'}
+                      </label>
+                      <input
+                        id="club-phone"
+                        type="tel"
+                        required
+                        dir="ltr"
+                        autoComplete="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder={clubT.phonePlaceholder}
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-mono text-base font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
+                      />
                     </div>
 
                     {errorMsg && (
