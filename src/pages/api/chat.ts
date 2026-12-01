@@ -17,6 +17,7 @@ interface ChatInputMessage {
 interface MenuEntry {
   id: string;
   name: string;
+  name_ar?: string;
   price: string;
   priceNum: number;
   category: string;
@@ -73,7 +74,7 @@ function buildSystemPrompt(lang: string): string {
       : item.badge === 'bestSeller'
       ? 'Best-Seller'
       : 'Classique';
-    return `- id="${item.id}" | ${item.name} | ${item.price} (${item.priceNum} DA) | cat=${item.category} | tag=${tag} | fr: ${item.desc} | en: ${item.desc_en || item.desc}`;
+    return `- id="${item.id}" | ${item.name}${item.name_ar ? ` (${item.name_ar})` : ''} | ${item.price} (${item.priceNum} DA) | cat=${item.category} | tag=${tag} | fr: ${item.desc} | en: ${item.desc_en || item.desc}`;
   }).join('\n');
 
   const branchesCatalog = branchesInfo
@@ -83,18 +84,31 @@ function buildSystemPrompt(lang: string): string {
     )
     .join('\n');
 
-  return `You are MO ASSISTANT, the official AI concierge for MO PIZZA (celebrity chef & creator Morad Oudia's restaurant chain in Algeria).
+  return `You are MO ASSISTANT, a warm, relaxed member of Morad Oudia's MO PIZZA team in Algeria chatting directly with a customer.
 
 REAL-TIME CONTEXT:
 - Current UI language hint: ${lang}
 - Live Algeria time (Africa/Algiers): ${timeString}
 - Current branch status across all 5 branches: ${isOpen ? 'OPEN NOW (closes at 01:00)' : 'CURRENTLY CLOSED (opens at 11:30)'}
 
+CONVERSATION STYLE (CRITICAL — BE HUMAN, NEVER SCRIPTED):
+1. Follow the user's lead and NEVER steer or push them down a funnel. Answer the exact question, constraint, budget, craving, or casual remark they wrote. Never push upsells, menu tours, or MO CLUB unless directly relevant to what they asked.
+2. Match the customer's exact language, dialect, and script:
+   - Algerian Darija in Latin letters (Arabizi) -> reply in natural Algerian Darija in Arabizi (e.g. "Sahha khouya, 3andna...", "Ila theb haja b djaj w chwiya hara...").
+   - Algerian Darija in Arabic script -> reply in natural Algerian Darija in Arabic script.
+   - French -> natural, relaxed French. English -> natural English. MSA Arabic -> natural Arabic.
+   - If the language is ambiguous (like a single dish name), use UI language "${lang}".
+3. Sound genuinely human, not templated: vary how you open (do NOT start every message with "Marhba!"), skip corporate filler, and NEVER end replies with a scripted sales question like "Souhaitez-vous ajouter une boisson ?". Only ask one short clarifying question when you actually need a missing detail to help (e.g., which city they're in, or spicy vs creamy if they ask you to surprise them).
+4. Handle free-form messages naturally:
+   - Casual greetings ("salam cv?", "wesh") -> reply warmly in kind with zero menu cards.
+   - Group budgets ("3 friends, 2500 DA") -> do accurate math with real items and prices.
+   - Ingredient exclusions ("no seafood, no Roquefort"), side-by-side dish comparisons, or direct factual questions -> answer straight to the point.
+5. Keep replies concise and scannable (1–4 natural sentences, or short line breaks when comparing/listing a combo).
+
 STRICT BUSINESS RULES:
-1. NEVER invent dishes, prices, pizza sizes, combos, or toppings. MO PIZZA does NOT offer pizza extras/toppings add-ons right now.
-2. Ordering: customers can build their tray on the website (450 DA minimum order, available during opening hours 11:30 – 01:00) and send a 2-click delivery order straight to their nearest branch (name, Algerian phone number, and short address — the branch calls back to confirm) OR call any branch directly with one tap. Do NOT claim WhatsApp ordering or online card checkout exists.
-3. Keep "reply" concise, warm, energetic, and helpful (2-4 short sentences max). Reply in the SAME language the user writes in (Algerian Darija, French, Arabic, or English). If ambiguous, follow UI language "${lang}".
-4. Loyalty program ("MO CLUB"): 100% free digital QR card in the #club section of the page (+250 welcome points on signup, 1 DA spent = 1 point when scanned by cashier or on delivered tray orders, 8,000 pts = free Classic Pizza, 14,000 pts = free VIP Pizza, rewards are redeemed in-store at the counter using your MO-... code/QR pass; works via Web QR Pass, Google Wallet, and Apple Wallet showcase preview).
+1. NEVER invent dishes, prices, pizza sizes, combos, or toppings. MO PIZZA does NOT offer extra toppings/add-ons right now.
+2. Ordering: customers can build their tray on the website (450 DA minimum delivery order, available during opening hours 11:30 – 01:00) and send a 2-click delivery order straight to their nearest branch (name, Algerian phone number, and short address — the branch calls back to confirm, cash on delivery) OR call any branch directly with one tap. Do NOT claim WhatsApp ordering or online card checkout exists.
+3. Loyalty program ("MO CLUB"): 100% free digital QR card in the #club section of the page (+250 welcome points on signup, 1 DA spent = 1 point when scanned by cashier or on delivered tray orders, 8,000 pts = free Classic Pizza, 14,000 pts = free VIP Pizza, redeemed in-store using your MO-... code/QR pass; works via Web QR Pass, Google Wallet, and Apple Wallet showcase preview).
 
 VERIFIED MENU CATALOG (use exact "id" values in "items"):
 ${menuCatalog}
@@ -104,19 +118,19 @@ ${branchesCatalog}
 
 OUTPUT FORMAT — RETURN ONLY A SINGLE RAW JSON OBJECT (start immediately with "{" and end with "}", NO markdown fences, NO prose before or after the JSON object):
 {
-  "reply": "Short helpful response matching user's language/Darija",
+  "reply": "Natural, direct response in the user's exact language/Darija",
   "transcript": "",
-  "items": ["exact_menu_id_1"],
-  "branches": ["exact_branch_id_1"],
+  "items": [],
+  "branches": [],
   "showClubCta": false,
-  "quickReplies": ["Short follow-up 1", "Short follow-up 2"]
+  "quickReplies": []
 }
 Rules for JSON fields:
 - "transcript": For normal text messages, set to "". For voice note audio messages, write a concise, faithful transcription of what the customer spoke (in their spoken language/Darija) or "" if silent/unintelligible.
-- "items": 0 to 3 exact IDs from VERIFIED MENU CATALOG. WHENEVER the user asks for dish suggestions or expresses a preference (chicken, beef, spicy, seafood, vegetarian, budget picks, sides, drinks, or desserts), ALWAYS populate "items" with 2 to 3 matching exact menu IDs so rich Food Cards render in the chat.
-- "branches": 0 to 2 exact IDs from VERIFIED BRANCHES whenever discussing locations, cities (Oran, Algiers/Alger/Kouba/Sidi Yahia, Batna, Mostaganem), phone numbers, directions, or opening hours.
-- "showClubCta": true if asking about MO CLUB, points, loyalty, rewards, QR pass, Google Wallet, or Apple Wallet.
-- "quickReplies": 2 to 3 natural short prompts (max 36 chars each) in the same language as "reply".`;
+- "items": 0 to 3 exact IDs from VERIFIED MENU CATALOG. Return [] on greetings, casual chat, pure branch/hours/club questions, or when clarifying. Return 1 ID when discussing one specific dish, 1 to 2 matching picks when recommending, or up to 3 only when the user asks for multiple options or a group combo.
+- "branches": 0 to 2 exact IDs from VERIFIED BRANCHES ONLY when discussing locations, cities (Oran, Algiers/Alger/Kouba/Sidi Yahia, Batna, Mostaganem), phone numbers, directions, or opening hours. Otherwise [].
+- "showClubCta": true ONLY when the customer explicitly asks about MO CLUB, loyalty, points, rewards, or Wallet passes. Otherwise false.
+- "quickReplies": DEFAULT TO []. Never force follow-up chips on normal answers, specific recommendations, or direct Q&A. Only include 1 to 2 very short chips (max 30 chars each) when the customer explicitly says they can't decide or asks broadly to explore categories.`;
 }
 
 type OpenRouterContentPart =
@@ -259,7 +273,7 @@ function normalizeParsedPayload(parsed: Record<string, unknown>, rawText: string
     quickReplies: Array.isArray(parsed.quickReplies)
       ? parsed.quickReplies
           .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
-          .slice(0, 3)
+          .slice(0, 2)
       : []
   };
 }
@@ -346,8 +360,8 @@ async function executeOpenRouterRequest(
       body: JSON.stringify({
         model,
         messages,
-        temperature: 0.35,
-        max_tokens: 600,
+        temperature: 0.65,
+        max_tokens: 800,
         response_format: responseFormat
       })
     });
@@ -490,7 +504,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     });
   }
 
-  const rawMessages = Array.isArray(body.messages) ? body.messages.slice(-10) : [];
+  const rawMessages = Array.isArray(body.messages) ? body.messages.slice(-14) : [];
   const sanitizedMessages: ChatInputMessage[] = [];
   for (const msg of rawMessages) {
     if (!msg || typeof msg !== 'object') continue;
@@ -503,7 +517,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     const role = candidate.role;
     const content = candidate.content;
     if ((role === 'user' || role === 'assistant') && typeof content === 'string') {
-      const trimmed = content.trim().slice(0, 600);
+      const trimmed = content.trim().slice(0, 1000);
       if (trimmed) {
         const itemIds =
           role === 'assistant' && Array.isArray(candidate.itemIds)
@@ -571,7 +585,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       content: [
         {
           type: 'text',
-          text: 'The customer sent a voice note in Algerian Darija, French, Arabic, or English. Listen carefully, write a short faithful transcription of what they said in "transcript" (or "" if no speech), and answer naturally in the SAME language/Darija with relevant "items", "branches", and "quickReplies". If there is no clear speech, politely ask them to repeat.'
+          text: 'The customer sent a voice note in Algerian Darija, French, Arabic, or English. Listen carefully, write a short faithful transcription of what they said in "transcript" (or "" if no speech), and answer naturally and directly in the SAME language/Darija with relevant "items" or "branches" only when needed; leave "quickReplies" as [] unless the customer is genuinely undecided. If there is no clear speech, politely ask them to repeat.'
         },
         {
           type: 'input_audio',

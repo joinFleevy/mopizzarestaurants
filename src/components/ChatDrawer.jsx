@@ -17,7 +17,9 @@ import {
   Mic,
   Trash2,
   Play,
-  Pause
+  Pause,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { LangContext } from './App.jsx';
 import { locales } from './locales.js';
@@ -207,10 +209,12 @@ export default function ChatDrawer({
   const [recordingSec, setRecordingSec] = useState(0);
   const [audioLevels, setAudioLevels] = useState(IDLE_LEVELS);
   const [canRecordAudio, setCanRecordAudio] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   const scrollEndRef = useRef(null);
   const lastAssistantRef = useRef(null);
   const closeBtnRef = useRef(null);
+  const textareaRef = useRef(null);
   const previousFocusRef = useRef(null);
   const wasOpenRef = useRef(false);
   const messagesRef = useRef(messages);
@@ -310,9 +314,22 @@ export default function ChatDrawer({
   }, [isOpen, onClose]);
 
   useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, [input, isOpen, isRecording]);
+
+  useEffect(() => {
     if (isOpen && !wasOpenRef.current) {
       previousFocusRef.current = document.activeElement;
-      requestAnimationFrame(() => closeBtnRef.current?.focus());
+      requestAnimationFrame(() => {
+        if (window.innerWidth >= 640 && textareaRef.current) {
+          textareaRef.current.focus();
+        } else {
+          closeBtnRef.current?.focus();
+        }
+      });
     } else if (!isOpen && wasOpenRef.current) {
       if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
         previousFocusRef.current.focus();
@@ -634,46 +651,21 @@ export default function ChatDrawer({
     const qty = getItemQuantity(item.id);
     const itemName = getItemName(item, lang);
     const itemDesc = getItemDesc(item, lang);
+    const showBadge =
+      item.badge === 'moradPick' || item.badge === 'bestSeller' || Boolean(item.isVip);
     const badgeLabel =
       item.badge === 'moradPick'
         ? menuT.badges?.moradPick || 'Choix de Morad'
         : item.badge === 'bestSeller'
         ? menuT.badges?.bestSeller || 'Best-Seller'
-        : item.isVip
-        ? 'VIP'
-        : chatT.woodFired || 'Feu de bois';
+        : 'VIP';
 
     return (
       <article
         key={item.id}
         data-chat-food-card={item.id}
-        className="rounded-xl border border-[#171411]/12 bg-white p-3.5 shadow-[0_6px_18px_rgba(23,20,17,0.05)] flex flex-col gap-2.5"
+        className="rounded-xl border border-[#171411]/12 bg-white p-3 shadow-[0_4px_14px_rgba(23,20,17,0.04)]"
       >
-        <div className="flex items-center justify-between gap-2">
-          <span
-            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${
-              item.badge === 'moradPick'
-                ? 'bg-[#15110D] text-[#F4BC2E]'
-                : item.isVip
-                ? 'bg-[#F1EEE7] text-[#B8440A]'
-                : 'bg-[#F1EEE7] text-[#3C372F]'
-            }`}
-          >
-            {item.badge === 'moradPick' ? (
-              <Star className="w-3 h-3 fill-current shrink-0" aria-hidden="true" />
-            ) : item.isVip ? (
-              <Sparkles className="w-3 h-3 fill-current shrink-0" aria-hidden="true" />
-            ) : (
-              <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
-            )}
-            <span>{badgeLabel}</span>
-          </span>
-
-          <span dir={isRtl ? 'rtl' : 'ltr'} className="font-mono text-[13px] font-bold text-[#B8440A] shrink-0">
-            {formatPrice(item, lang)}
-          </span>
-        </div>
-
         <div className="flex items-start gap-3">
           <div className="w-16 h-16 rounded-lg bg-[#F7F4EE] overflow-hidden shrink-0">
             <img
@@ -684,76 +676,99 @@ export default function ChatDrawer({
               className="w-full h-full object-cover"
             />
           </div>
+
           <div className="min-w-0 flex-1">
-            <h4 className="font-bold uppercase text-base leading-tight text-[#171411] truncate">
-              {itemName}
-            </h4>
-            <p className="text-sm text-[#4F483F] leading-snug line-clamp-2 mt-0.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <h4 className="font-bold uppercase text-[15px] leading-tight text-[#171411] truncate">
+                  {itemName}
+                </h4>
+                {showBadge && (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold uppercase shrink-0 ${
+                      item.badge === 'moradPick'
+                        ? 'bg-[#15110D] text-[#F4BC2E]'
+                        : item.isVip
+                        ? 'bg-[#F1EEE7] text-[#B8440A]'
+                        : 'bg-[#F1EEE7] text-[#3C372F]'
+                    }`}
+                  >
+                    {item.badge === 'moradPick' ? (
+                      <Star className="w-2.5 h-2.5 fill-current shrink-0" aria-hidden="true" />
+                    ) : item.isVip ? (
+                      <Sparkles className="w-2.5 h-2.5 fill-current shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Flame className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{badgeLabel}</span>
+                  </span>
+                )}
+              </div>
+
+              <span
+                dir={isRtl ? 'rtl' : 'ltr'}
+                className="font-mono text-[13px] font-bold text-[#B8440A] shrink-0"
+              >
+                {formatPrice(item, lang)}
+              </span>
+            </div>
+
+            <p className="text-[13px] text-[#4F483F] leading-snug line-clamp-2 mt-0.5">
               {itemDesc}
             </p>
-          </div>
-        </div>
 
-        <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#FBFAF7] border border-[#171411]/8 px-3 py-1.5">
-          <div className="text-center border-e border-[#171411]/10 pe-2">
-            <span className="block text-xs font-semibold uppercase text-[#625B51]">
-              {chatT.priceLabel}
-            </span>
-            <span dir={isRtl ? 'rtl' : 'ltr'} className="font-mono text-sm font-bold text-[#171411]">
-              {formatPrice(item, lang)}
-            </span>
-          </div>
-          <div className="text-center">
-            <span className="block text-xs font-semibold uppercase text-[#625B51]">
-              {chatT.pointsLabel}
-            </span>
-            <span dir={isRtl ? 'rtl' : 'ltr'} className="font-mono text-sm font-bold text-[#B8440A]">
-              {formatPoints(item.priceNum, lang, { signed: true })}
-            </span>
-          </div>
-        </div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
+              <span
+                dir={isRtl ? 'rtl' : 'ltr'}
+                className={`${isRtl ? 'font-sans' : 'font-mono'} text-xs font-semibold text-[#625B51] shrink-0`}
+              >
+                {formatPoints(item.priceNum, lang, { signed: true })}
+              </span>
 
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            data-chat-view-item={item.id}
-            onClick={() => {
-              onFocusMenuItem?.(item.id);
-              onClose();
-            }}
-            className="min-h-[44px] px-3 py-2 rounded-[4px] border border-[#171411]/15 bg-white hover:bg-[#F1EEE7] text-[#171411] font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <span>{chatT.viewOnMenu}</span>
-            <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  data-chat-view-item={item.id}
+                  onClick={() => {
+                    onFocusMenuItem?.(item.id);
+                    onClose();
+                  }}
+                  className="min-h-[44px] sm:min-h-[34px] px-2.5 py-1 rounded-[4px] border border-[#171411]/15 bg-white hover:bg-[#F1EEE7] text-[#171411] font-sans font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                >
+                  <span>{chatT.viewOnMenu}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                </button>
 
-          <button
-            type="button"
-            data-chat-add-item={item.id}
-            onClick={() => {
-              addToCart(item, 1);
-              trackEvent('chat_card_add_to_cart', { item_id: item.id });
-            }}
-            className={`min-h-[44px] px-3 py-2 rounded-[4px] font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-              qty > 0
-                ? 'bg-[#171411] text-white hover:bg-[#C4490B]'
-                : 'bg-[#C4490B] text-white hover:bg-[#A83D08]'
-            }`}
-          >
-            {qty > 0 ? (
-              <>
-                <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  {chatT.inTray} ({qty})
-                </span>
-              </>
-            ) : (
-              <>
-                <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{chatT.addToTray}</span>
-              </>
-            )}
-          </button>
+                <button
+                  type="button"
+                  data-chat-add-item={item.id}
+                  onClick={() => {
+                    addToCart(item, 1);
+                    trackEvent('chat_card_add_to_cart', { item_id: item.id });
+                  }}
+                  className={`min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-[4px] font-sans font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    qty > 0
+                      ? 'bg-[#171411] text-white hover:bg-[#C4490B]'
+                      : 'bg-[#C4490B] text-white hover:bg-[#A83D08]'
+                  }`}
+                >
+                  {qty > 0 ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>
+                        {chatT.inTray} ({qty})
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{chatT.addToTray}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </article>
     );
@@ -768,11 +783,21 @@ export default function ChatDrawer({
       <article
         key={branch.id}
         data-chat-branch-card={branch.id}
-        className="rounded-xl border border-[#171411]/12 bg-white p-3.5 shadow-[0_6px_18px_rgba(23,20,17,0.05)] flex flex-col gap-2.5"
+        className="rounded-xl border border-[#171411]/12 bg-white p-3 shadow-[0_4px_14px_rgba(23,20,17,0.04)] flex flex-col gap-2"
       >
         <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <h4 className="font-bold uppercase text-[15px] text-[#171411] leading-tight truncate">
+              MO PIZZA — {sub}
+            </h4>
+            <span className="inline-flex items-center gap-1 text-xs font-bold uppercase text-[#625B51] shrink-0">
+              <MapPin className="w-3 h-3 text-[#B8440A] shrink-0" aria-hidden="true" />
+              <span>{city}</span>
+            </span>
+          </div>
+
           <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase ${
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase shrink-0 ${
               isOpenNow ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'
             }`}
           >
@@ -782,40 +807,16 @@ export default function ChatDrawer({
             />
             <span>{isOpenNow ? chatT.openNow : chatT.closedNow}</span>
           </span>
+        </div>
 
-          <span className="inline-flex items-center gap-1 text-xs font-bold uppercase text-[#171411]">
-            <MapPin className="w-3.5 h-3.5 text-[#B8440A] shrink-0" aria-hidden="true" />
-            <span>{city}</span>
+        <div className="flex items-center justify-between gap-2 text-[13px] text-[#4F483F] bg-[#FBFAF7] border border-[#171411]/8 rounded-lg px-2.5 py-1.5">
+          <span dir="ltr" className="font-mono font-bold text-[#171411]">
+            {branch.phone}
           </span>
-        </div>
-
-        <div>
-          <h4 className="font-bold uppercase text-base text-[#171411] leading-tight">
-            MO PIZZA — {sub}
-          </h4>
-          <p className="inline-flex items-center gap-1.5 text-sm text-[#4F483F] mt-0.5">
-            <Clock className="w-3.5 h-3.5 text-[#B8440A] shrink-0" aria-hidden="true" />
-            <span dir="ltr">11:30 – 01:00 • 7j/7</span>
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#FBFAF7] border border-[#171411]/8 px-3 py-1.5">
-          <div className="text-center border-e border-[#171411]/10 pe-2">
-            <span className="block text-xs font-semibold uppercase text-[#625B51]">
-              {chatT.phoneLabel}
-            </span>
-            <span dir="ltr" className="font-mono text-[13px] font-bold text-[#171411]">
-              {branch.phone}
-            </span>
-          </div>
-          <div className="text-center">
-            <span className="block text-xs font-semibold uppercase text-[#625B51]">
-              {chatT.hoursLabel}
-            </span>
-            <span dir="ltr" className="font-mono text-[13px] font-bold text-[#171411]">
-              {branch.hours || '11:30 – 01:00'}
-            </span>
-          </div>
+          <span className="inline-flex items-center gap-1 font-mono text-xs text-[#625B51]" dir="ltr">
+            <Clock className="w-3 h-3 text-[#B8440A] shrink-0" aria-hidden="true" />
+            <span>{branch.hours || '11:30 – 01:00'} · 7j/7</span>
+          </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -824,7 +825,7 @@ export default function ChatDrawer({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => trackEvent('chat_branch_directions', { branch: branch.id })}
-            className="min-h-[44px] px-3 py-2 rounded-[4px] border border-[#171411]/15 bg-white hover:bg-[#F1EEE7] text-[#171411] font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
+            className="min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-[4px] border border-[#171411]/15 bg-white hover:bg-[#F1EEE7] text-[#171411] font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
           >
             <span>{chatT.directions}</span>
             <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -836,7 +837,7 @@ export default function ChatDrawer({
               onSelectBranch?.(branch.id);
               trackEvent('chat_branch_call', { branch: branch.id });
             }}
-            className="min-h-[44px] px-3 py-2 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] text-white font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
+            className="min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] text-white font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
           >
             <PhoneCall className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>{chatT.callBranch}</span>
@@ -862,10 +863,15 @@ export default function ChatDrawer({
         aria-modal="true"
         aria-label={chatT.title}
         data-chat-drawer="true"
-        className="mo-drawer-up pointer-events-auto fixed bottom-0 inset-x-0 h-[85dvh] sm:inset-auto sm:bottom-6 sm:end-6 sm:w-[420px] sm:h-[620px] sm:max-h-[82vh] bg-[#FBFAF7] border border-[#171411]/12 rounded-t-2xl sm:rounded-2xl shadow-[0_28px_72px_rgba(23,20,17,0.28)] flex flex-col overflow-hidden"
+        data-chat-expanded={isExpanded ? 'true' : 'false'}
+        className={`mo-drawer-up pointer-events-auto fixed bottom-0 inset-x-0 h-[92dvh] sm:inset-auto sm:bottom-5 sm:end-5 bg-[#FBFAF7] border border-[#171411]/12 rounded-t-2xl sm:rounded-2xl shadow-[0_28px_72px_rgba(23,20,17,0.28)] flex flex-col overflow-hidden transition-[width,height] duration-200 ${
+          isExpanded
+            ? 'sm:w-[min(720px,92vw)] sm:h-[min(860px,92dvh)]'
+            : 'sm:w-[480px] lg:w-[540px] sm:h-[min(740px,88dvh)]'
+        }`}
       >
         {/* Clean Espresso Header */}
-        <div className="shrink-0 px-4 py-3 bg-[#15110D] text-[#FBFAF7] flex items-center justify-between gap-2">
+        <div className="shrink-0 px-4 py-2.5 bg-[#15110D] text-[#FBFAF7] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-lg bg-[#ED732D] overflow-hidden shrink-0">
               <img src="/logo.svg" alt="MO PIZZA" width="36" height="36" className="w-full h-full object-cover" />
@@ -877,7 +883,7 @@ export default function ChatDrawer({
               >
                 {chatT.title}
               </h3>
-              <span className="block font-mono text-xs font-medium text-white/75 truncate mt-0.5">
+              <span className={`block ${isRtl ? 'font-sans' : 'font-mono'} text-xs font-medium text-white/75 truncate mt-0.5`}>
                 {chatT.subtitle}
               </span>
             </div>
@@ -886,10 +892,24 @@ export default function ChatDrawer({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              data-chat-expand-btn="true"
+              onClick={() => setIsExpanded((prev) => !prev)}
+              aria-label={isExpanded ? chatT.collapse : chatT.expand}
+              title={isExpanded ? chatT.collapse : chatT.expand}
+              className="hidden sm:flex w-10 h-10 rounded-[4px] bg-white/10 hover:bg-white/20 text-white items-center justify-center transition-colors cursor-pointer"
+            >
+              {isExpanded ? (
+                <Minimize2 className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
               onClick={handleReset}
               aria-label={chatT.reset}
               title={chatT.reset}
-              className="w-11 h-11 rounded-[4px] bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="w-11 h-11 sm:w-10 sm:h-10 rounded-[4px] bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -899,7 +919,7 @@ export default function ChatDrawer({
               onClick={onClose}
               aria-label={chatT.close}
               title={chatT.close}
-              className="w-11 h-11 rounded-[4px] bg-white/10 hover:bg-[#C4490B] text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="w-11 h-11 sm:w-10 sm:h-10 rounded-[4px] bg-white/10 hover:bg-[#C4490B] text-white flex items-center justify-center transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -907,7 +927,10 @@ export default function ChatDrawer({
         </div>
 
         {/* Messages Thread */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-4 space-y-3.5 bg-[#FBFAF7]">
+        <div
+          data-chat-messages="true"
+          className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-3.5 bg-[#FBFAF7]"
+        >
           {messages.map((msg, idx) => {
             const isUser = msg.role === 'user';
             const isLastAssistant = !isUser && idx === messages.length - 1;
@@ -919,7 +942,7 @@ export default function ChatDrawer({
               >
                 <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
                   <div
-                    className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed ${
+                    className={`max-w-[90%] sm:max-w-[85%] rounded-2xl px-4 py-2.5 text-[15px] leading-[1.55] whitespace-pre-line ${
                       isUser
                         ? 'bg-[#15110D] text-[#FBFAF7] font-medium'
                         : 'bg-white text-[#171411] border border-[#171411]/10 shadow-[0_2px_10px_rgba(23,20,17,0.04)]'
@@ -939,11 +962,11 @@ export default function ChatDrawer({
                 </div>
 
                 {!isUser && Array.isArray(msg.items) && msg.items.length > 0 && (
-                  <div className="space-y-2.5">{msg.items.map(renderFoodCard)}</div>
+                  <div className="space-y-2">{msg.items.map(renderFoodCard)}</div>
                 )}
 
                 {!isUser && Array.isArray(msg.branches) && msg.branches.length > 0 && (
-                  <div className="space-y-2.5">{msg.branches.map(renderBranchCard)}</div>
+                  <div className="space-y-2">{msg.branches.map(renderBranchCard)}</div>
                 )}
 
                 {!isUser && msg.showClubCta && (
@@ -973,13 +996,13 @@ export default function ChatDrawer({
                   !isLoading &&
                   Array.isArray(msg.quickReplies) &&
                   msg.quickReplies.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    <div data-chat-quick-replies="true" className="flex flex-wrap gap-1.5 pt-0.5">
                       {msg.quickReplies.map((promptText) => (
                         <button
                           key={promptText}
                           type="button"
                           onClick={() => sendMessage(promptText)}
-                          className="min-h-[44px] px-3 py-1.5 rounded-lg bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/12 font-sans font-semibold text-[13px] transition-colors cursor-pointer text-start"
+                          className="min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#F1EEE7]/85 hover:bg-[#F1EEE7] text-[#3C372F] border border-[#171411]/10 font-sans font-medium text-[13px] transition-colors cursor-pointer text-start"
                         >
                           {promptText}
                         </button>
@@ -1038,7 +1061,7 @@ export default function ChatDrawer({
         {/* Composer Input / Voice Recorder Bar */}
         <form
           onSubmit={handleSubmit}
-          className="shrink-0 p-3 border-t border-[#171411]/10 bg-white flex items-center gap-2"
+          className="shrink-0 p-3 sm:p-3.5 border-t border-[#171411]/10 bg-white flex items-end gap-2"
         >
           {isRecording ? (
             <div data-chat-voice-recording="true" className="w-full flex items-center gap-2">
@@ -1092,15 +1115,23 @@ export default function ChatDrawer({
             </div>
           ) : (
             <>
-              <div className="flex-1 min-w-0 flex items-center rounded-lg bg-[#FBFAF7] border border-[#171411]/16 focus-within:ring-2 focus-within:ring-[#ED732D] overflow-hidden">
-                <input
-                  type="text"
+              <div className="flex-1 min-w-0 flex items-end rounded-lg bg-[#FBFAF7] border border-[#171411]/16 focus-within:ring-2 focus-within:ring-[#ED732D] overflow-hidden">
+                <textarea
+                  ref={textareaRef}
+                  data-chat-input="true"
+                  rows={1}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  maxLength={600}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) {
+                      e.preventDefault();
+                      sendMessage(input);
+                    }
+                  }}
+                  maxLength={1000}
                   placeholder={chatT.placeholder}
                   aria-label={chatT.placeholder}
-                  className="flex-1 min-w-0 min-h-[44px] ps-3.5 pe-1 py-2 bg-transparent text-[#171411] placeholder:text-[#625B51] font-sans text-base sm:text-[15px] font-medium focus:outline-hidden"
+                  className="flex-1 min-w-0 min-h-[48px] max-h-[128px] ps-4 pe-2 py-3 bg-transparent text-[#171411] placeholder:text-[#625B51] font-sans text-base sm:text-[15px] leading-snug font-medium focus:outline-hidden resize-none overflow-y-auto"
                 />
                 {canRecordAudio && (
                   <button
@@ -1110,7 +1141,7 @@ export default function ChatDrawer({
                     disabled={isLoading}
                     aria-label={chatT.voiceStart}
                     title={chatT.voiceStart}
-                    className="w-11 h-11 min-w-[44px] min-h-[44px] hover:bg-[#F1EEE7] disabled:opacity-40 disabled:cursor-not-allowed text-[#171411] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    className="w-11 h-12 min-w-[44px] min-h-[44px] hover:bg-[#F1EEE7] disabled:opacity-40 disabled:cursor-not-allowed text-[#171411] flex items-center justify-center transition-colors cursor-pointer shrink-0 self-end"
                   >
                     <Mic className="w-5 h-5" aria-hidden="true" />
                   </button>
@@ -1121,7 +1152,7 @@ export default function ChatDrawer({
                 type="submit"
                 disabled={!input.trim() || isLoading}
                 aria-label={chatT.send}
-                className="w-11 h-11 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-45 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                className="w-12 h-12 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-45 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 self-end"
               >
                 <Send className="w-4 h-4" aria-hidden="true" />
               </button>
