@@ -1,8 +1,9 @@
 import React, { useContext } from 'react';
 import { LangContext } from './App.jsx';
 import { locales } from './locales.js';
+import branchesInfo from '../data/branches_info.json';
 
-const InstagramIcon = ({ size = 24 }) => (
+const InstagramIcon = ({ size = 18 }) => (
   <svg
     width={size}
     height={size}
@@ -22,53 +23,160 @@ const InstagramIcon = ({ size = 24 }) => (
 
 export const Footer = () => {
   const lang = useContext(LangContext);
-  const t = locales[lang].footer;
+  const t = locales[lang]?.footer || locales.fr.footer;
+  const navT = locales[lang]?.nav || locales.fr.nav;
+  const locT = locales[lang]?.locations || locales.fr.locations;
   const isRtl = lang === 'ar';
-  const citiesBar = t.citiesBar || ['ORAN', 'BATNA', 'ALGER (KOUBA & SIDI YAHIA)', 'MOSTAGANEM'];
+
+  const scrollTo = (e, id) => {
+    e.preventDefault();
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   return (
     <footer
-      className="bg-[#111111] text-[#FFFDF5] py-20 sm:py-28 px-6 flex flex-col items-center justify-center overflow-hidden relative pb-28 md:pb-28 border-t-3 border-black"
+      id="contact"
+      className="bg-[#15110D] text-[#FBFAF7] pt-16 pb-24 md:pb-24 px-4 sm:px-6 lg:px-8"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      {/* Mascot Emblem in Footer */}
-      <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl overflow-hidden bg-mo-orange border-3 border-black shadow-[4px_4px_0px_#ED732D] mb-6 flex items-center justify-center rotate-2">
-        <img
-          src="/logo.svg"
-          alt="MO PIZZA Mascot"
-          className="w-full h-full object-cover"
-          width="96"
-          height="96"
-        />
-      </div>
+      <div className="max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-white/12">
+          {/* Col 1: Brand + Tagline */}
+          <div className="lg:col-span-4 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-lg bg-[#ED732D] overflow-hidden shrink-0">
+                <img
+                  src="/logo.svg"
+                  alt="MO PIZZA"
+                  width="44"
+                  height="44"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div>
+                <span
+                  className="text-2xl uppercase tracking-tight text-[#ED732D] leading-none block"
+                  style={{ fontFamily: 'var(--font-logo)' }}
+                >
+                  {t.brand}
+                </span>
+                <span className="text-xs uppercase tracking-[0.2em] text-white/70 font-medium block mt-0.5">
+                  Morad Oudia
+                </span>
+              </div>
+            </div>
 
-      <p className="text-[17vw] sm:text-[15vw] leading-none font-display tracking-tight uppercase whitespace-nowrap mb-6 text-center text-[#FFFDF5] drop-shadow-[4px_4px_0px_#ED732D] select-none cursor-default z-10">
-        {t.brand}
-      </p>
+            <p className="text-[15px] text-white/80 leading-relaxed max-w-xs">
+              {t.tagline}
+            </p>
+          </div>
 
-      {/* 5 Cities Bar */}
-      <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 mb-8 text-xs sm:text-sm font-mono font-black tracking-wider text-mo-yellow uppercase z-10 text-center">
-        {citiesBar.map((city, idx) => (
-          <React.Fragment key={city}>
-            {idx > 0 && <span aria-hidden="true">•</span>}
-            <span>{city}</span>
-          </React.Fragment>
-        ))}
-      </div>
+          {/* Col 2: Our 5 Branches */}
+          <div className="lg:col-span-3 space-y-3">
+            <h3
+              className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-[#ED732D]"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              {t.branchesTitle}
+            </h3>
+            <ul className="space-y-2 text-[15px] text-white/85">
+              {branchesInfo.map((b) => (
+                <li key={b.id} className="flex items-center justify-between gap-2">
+                  <a
+                    href={b.mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#ED732D] transition-colors truncate"
+                  >
+                    {locT.cities?.[b.id] || b.city} · {locT.subs?.[b.id] || b.name}
+                  </a>
+                  <a
+                    href={`tel:${b.phone.replace(/\s+/g, '')}`}
+                    dir="ltr"
+                    className="font-mono text-sm text-white/75 hover:text-white shrink-0 whitespace-nowrap"
+                  >
+                    {b.phone}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
 
-      <a
-        aria-label="Follow MO PIZZA on Instagram"
-        href="https://www.instagram.com/mopizza.off"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-base sm:text-lg font-sans font-black text-black bg-mo-orange hover:bg-mo-yellow flex items-center gap-3 rounded-2xl px-8 py-4 border-2 border-black shadow-[4px_4px_0px_#fff] transition-all active:scale-95 z-10"
-      >
-        <InstagramIcon size={22} />
-        <span>{t.follow}</span>
-      </a>
+          {/* Col 3: Navigation */}
+          <div className="lg:col-span-2 space-y-3">
+            <h3
+              className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-[#ED732D]"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              {t.navTitle}
+            </h3>
+            <ul className="space-y-2 text-[15px] text-white/85">
+              <li>
+                <a href="#menu" onClick={(e) => scrollTo(e, 'menu')} className="hover:text-[#ED732D] transition-colors">
+                  {navT.menu}
+                </a>
+              </li>
+              <li>
+                <a href="#signature" onClick={(e) => scrollTo(e, 'signature')} className="hover:text-[#ED732D] transition-colors">
+                  {navT.signature}
+                </a>
+              </li>
+              <li>
+                <a href="#club" onClick={(e) => scrollTo(e, 'club')} className="hover:text-[#ED732D] transition-colors">
+                  {navT.club}
+                </a>
+              </li>
+              <li>
+                <a href="#carte" onClick={(e) => scrollTo(e, 'carte')} className="hover:text-[#ED732D] transition-colors">
+                  {navT.carte}
+                </a>
+              </li>
+              <li>
+                <a href="#locations" onClick={(e) => scrollTo(e, 'locations')} className="hover:text-[#ED732D] transition-colors">
+                  {navT.branches}
+                </a>
+              </li>
+            </ul>
+          </div>
 
-      <div className="mt-14 text-xs font-mono text-white/70 uppercase tracking-wider z-10 text-center font-bold">
-        © {new Date().getFullYear()} {t.copyright}
+          {/* Col 4: Social & Opening Hours */}
+          <div className="lg:col-span-3 space-y-4">
+            <h3
+              className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-[#ED732D]"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              {t.socialTitle}
+            </h3>
+
+            <a
+              aria-label="Follow MO PIZZA on Instagram"
+              href="https://www.instagram.com/mopizza.off"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-3 min-h-[44px] px-4 py-2 rounded-[4px] border border-white/18 bg-white/5 hover:bg-[#C4490B] hover:border-[#C4490B] text-white transition-colors text-sm font-semibold uppercase tracking-wider"
+            >
+              <InstagramIcon size={18} />
+              <span>{t.follow}</span>
+            </a>
+
+            <div className="text-sm text-white/75 space-y-1">
+              <div className="uppercase tracking-wider text-white/60 font-semibold">
+                {t.hoursLabel}
+              </div>
+              <div dir="ltr" className="font-mono text-white/90">
+                {t.hoursValue}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[13px] text-white/75">
+          <span>
+            © {new Date().getFullYear()} {t.brand} · Morad Oudia ·{' '}
+            <bdi dir="rtl">100% بنة و 100% ضحك</bdi>
+          </span>
+          <span className="font-mono text-white/65">ORAN · ALGER · BATNA · MOSTAGANEM</span>
+        </div>
       </div>
     </footer>
   );

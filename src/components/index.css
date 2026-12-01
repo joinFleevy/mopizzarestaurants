@@ -1,42 +1,52 @@
 @import "tailwindcss";
 
 @theme {
-  --color-mo-bg: #FFFDF5;
+  --color-mo-bg: #FBFAF7;
+  --color-mo-surface: #F1EEE7;
   --color-mo-paper: #FFFFFF;
-  --color-mo-cream: #FFF8E7;
+  --color-mo-cream: #F7F4EE;
+  --color-mo-charcoal: #15110D;
   --color-mo-yellow: #F4BC2E;
   --color-mo-cheese: #F1E428;
   --color-mo-orange: #ED732D;
-  --color-mo-orange-hover: #DB621D;
-  --color-mo-ink: #111111;
+  --color-mo-orange-hover: #D45D1B;
+  --color-mo-orange-cta: #C4490B;
+  --color-mo-orange-cta-hover: #A83D08;
+  --color-mo-orange-text: #B8440A;
+  --color-mo-ink: #171411;
+  --color-mo-ink-2: #3C372F;
+  --color-mo-muted: #625B51;
   --color-mo-card: #FFFFFF;
-  --color-mo-card-hover: #FFFDF5;
-  --color-mo-border: #111111;
+  --color-mo-card-hover: #F7F4EE;
+  --color-mo-border: rgba(23, 20, 17, 0.10);
 
-  --font-sans: "Outfit", "Cairo", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: "Bebas Neue", "Cairo", sans-serif;
+  --font-sans: "Inter", "Cairo", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Archivo", "Cairo", system-ui, sans-serif;
+  --font-logo: "Archivo Black", "Cairo", system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  @apply antialiased overflow-x-hidden bg-[#FFFDF5] text-[#111111];
+  @apply antialiased overflow-x-hidden bg-[#FBFAF7] text-[#171411];
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Comic ink scrollbar */
+/* Restrained editorial scrollbar */
 ::-webkit-scrollbar {
-  width: 10px;
+  width: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #FFFDF5;
-  border-left: 2px solid #111111;
+  background: #FBFAF7;
 }
 ::-webkit-scrollbar-thumb {
-  background: #ED732D;
-  border: 2px solid #111111;
-  border-radius: 4px;
+  background: rgba(23, 20, 17, 0.24);
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #F4BC2E;
+  background: #ED732D;
 }
 
 @layer utilities {
@@ -47,13 +57,31 @@ body {
   .hide-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
+  .mo-check-dark {
+    background-color: #15110D;
+    background-image: repeating-conic-gradient(
+      rgba(255, 255, 255, 0.028) 0% 25%,
+      transparent 0% 50%
+    );
+    background-size: 48px 48px;
+  }
+
+  .mo-check-orange {
+    background-color: #C4490B;
+    background-image: repeating-conic-gradient(
+      rgba(21, 17, 13, 0.08) 0% 25%,
+      transparent 0% 50%
+    );
+    background-size: 48px 48px;
+  }
 }
 
 /* GPU-composited motion primitives */
 @keyframes mo-header-in {
   from {
-    opacity: 0.92;
-    transform: translate3d(0, -12px, 0);
+    opacity: 0.94;
+    transform: translate3d(0, -10px, 0);
   }
   to {
     opacity: 1;
@@ -84,7 +112,7 @@ body {
 @keyframes mo-modal-up {
   from {
     opacity: 0.9;
-    transform: translate3d(0, 28px, 0);
+    transform: translate3d(0, 24px, 0);
   }
   to {
     opacity: 1;
@@ -104,63 +132,63 @@ body {
 @keyframes mo-tray-up {
   from {
     opacity: 0;
-    transform: translate3d(0, 20px, 0) scale(0.96);
+    transform: translate3d(0, 18px, 0) scale(0.97);
   }
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
   }
-}
-
-.mo-header-in {
-  animation: mo-header-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.mo-fade-up {
-  animation: mo-fade-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.mo-marquee-track {
-  animation: mo-marquee 34s linear infinite;
-  will-change: transform;
-}
-
-.mo-modal-up {
-  animation: mo-modal-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.mo-backdrop-in {
-  animation: mo-backdrop-in 0.2s ease-out both;
-}
-
-.mo-tray-up {
-  animation: mo-tray-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes mo-drawer-up {
   from {
-    opacity: 0.9;
-    transform: translate3d(0, 22px, 0) scale(0.98);
+    opacity: 0.92;
+    transform: translate3d(0, 20px, 0) scale(0.98);
   }
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
   }
-}
-
-.mo-drawer-up {
-  animation: mo-drawer-up 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes mo-chat-highlight {
   0%,
   100% {
-    box-shadow: 4px 4px 0px #000000;
+    box-shadow: 0 0 0 0 rgba(237, 115, 45, 0);
   }
   30%,
   70% {
-    box-shadow: 0 0 0 4px #F4BC2E, 6px 6px 0px #ED732D;
+    box-shadow: 0 0 0 3px #ED732D, 0 10px 26px rgba(237, 115, 45, 0.22);
   }
+}
+
+.mo-header-in {
+  animation: mo-header-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.mo-fade-up {
+  animation: mo-fade-up 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.mo-marquee-track {
+  animation: mo-marquee 30s linear infinite;
+  will-change: transform;
+}
+
+.mo-modal-up {
+  animation: mo-modal-up 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.mo-backdrop-in {
+  animation: mo-backdrop-in 0.18s ease-out both;
+}
+
+.mo-tray-up {
+  animation: mo-tray-up 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.mo-drawer-up {
+  animation: mo-drawer-up 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .mo-chat-highlight {
@@ -168,6 +196,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .mo-header-in,
   .mo-fade-up,
   .mo-marquee-track,

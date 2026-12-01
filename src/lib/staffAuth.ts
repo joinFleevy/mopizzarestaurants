@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { getServerEnv } from './env';
+import { supabaseRest } from './supabaseAdmin';
 
 export interface StaffSession {
   userId: string;
@@ -7,7 +8,30 @@ export interface StaffSession {
   displayName: string;
   role: 'super_admin' | 'branch';
   branchId: string | null;
+  userUpdatedAt?: string;
   exp: number;
+}
+
+interface CachedStaffRecord {
+  id: string;
+  username: string;
+  displayName: string;
+  role: 'super_admin' | 'branch';
+  branchId: string | null;
+  isActive: boolean;
+  updatedAt: string;
+  expiresAt: number;
+}
+
+const staffUserCache = new Map<string, CachedStaffRecord>();
+const STAFF_CACHE_TTL_MS = 5000;
+
+export function invalidateStaffUserCache(userId?: string): void {
+  if (userId) {
+    staffUserCache.delete(userId);
+  } else {
+    staffUserCache.clear();
+  }
 }
 
 const SESSION_COOKIE_NAME = 'mo_admin_session';
@@ -103,6 +127,74 @@ export function getStaffSessionFromRequest(request: Request): StaffSession | nul
   const token = cookies[SESSION_COOKIE_NAME];
   if (!token) return null;
   return verifySessionToken(token);
+}
+
+export async function requireActiveStaffSession(request: Request): Promise<StaffSession | null> {
+  const session = getStaffSessionFromRequest(request);
+  if (!session) return null;
+
+  const now = Date.now();
+  let dbUser = staffUserCache.get(session.userId);
+  if (!dbUser || dbUser.expiresAt <= now) {
+    try {
+      const rows = await supabaseRest<
+        Array<{
+          id: string;
+          username: string;
+          display_name: string;
+          role: 'super_admin' | 'branch';
+          branch_id: string | null;
+          is_active: boolean;
+          updated_at: string;
+        }>
+      >(
+        `mo_staff_users?id=eq.${encodeURIComponent(
+          session.userId
+        )}&select=id,username,display_name,role,branch_id,is_active,updated_at&limit=1`
+      );
+      const row = rows[0];
+      if (!row) {
+        staffUserCache.delete(session.userId);
+        return null;
+      }
+      dbUser = {
+        id: row.id,
+        username: row.username,
+        displayName: row.display_name,
+        role: row.role,
+        branchId: row.branch_id,
+        isActive: row.is_active,
+        updatedAt: row.updated_at,
+        expiresAt: now + STAFF_CACHE_TTL_MS
+      };
+      staffUserCache.set(session.userId, dbUser);
+    } catch {
+      return null;
+    }
+  }
+
+  if (!dbUser.isActive) return null;
+
+  if (session.userUpdatedAt) {
+    const tokenUpdatedMs = Date.parse(session.userUpdatedAt);
+    const dbUpdatedMs = Date.parse(dbUser.updatedAt);
+    if (
+      Number.isFinite(tokenUpdatedMs) &&
+      Number.isFinite(dbUpdatedMs) &&
+      dbUpdatedMs > tokenUpdatedMs + 1000
+    ) {
+      return null;
+    }
+  }
+
+  return {
+    ...session,
+    username: dbUser.username,
+    displayName: dbUser.displayName,
+    role: dbUser.role,
+    branchId: dbUser.branchId,
+    userUpdatedAt: dbUser.updatedAt
+  };
 }
 
 export function buildSessionCookie(session: Omit<StaffSession, 'exp'>, request: Request): string {

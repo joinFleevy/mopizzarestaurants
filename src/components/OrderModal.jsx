@@ -26,6 +26,7 @@ import menuData from '../data/menu.json';
 import { useBranchStatus } from '../utils/businessHours.js';
 import { copyTextToClipboard } from '../utils/clipboard.js';
 import { trackEvent } from '../utils/analytics.js';
+import { LOYALTY_CONFIG } from '../lib/loyaltyConfig';
 
 const ORDERED_MODAL_BRANCH_IDS = ['oran', 'kouba', 'sidiyahia', 'batna', 'mostaganem'];
 const PROFILE_STORAGE_KEY = 'mopizza_customer_profile';
@@ -62,21 +63,17 @@ export const OrderModal = ({
   const [copiedBranchId, setCopiedBranchId] = useState(null);
   const [activeBranchId, setActiveBranchId] = useState(preferredBranchId || 'oran');
 
-  // Delivery checkout fields & 2-click flow state
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
   const [customerNote, setCustomerNote] = useState('');
   const [clubOptIn, setClubOptIn] = useState(true);
-  const [step, setStep] = useState('form'); // 'form' | 'confirm' | 'tracker'
+  const [step, setStep] = useState('form');
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Auto-localization state
   const [isLocating, setIsLocating] = useState(false);
   const [locateNotice, setLocateNotice] = useState('');
-
-  // Active tracked order state
   const [trackedOrder, setTrackedOrder] = useState(null);
 
   const branchCopyTimeoutRef = useRef(null);
@@ -90,6 +87,17 @@ export const OrderModal = ({
   const t = locales[lang] || locales.fr;
   const flowT = t.orderFlow || locales.fr.orderFlow;
   const isRtl = lang === 'ar';
+  const numLocale = lang === 'fr' ? 'fr-FR' : 'en-US';
+  const itemUnit =
+    lang === 'ar'
+      ? t.menu?.items || 'عناصر'
+      : lang === 'en'
+      ? cart.length === 1
+        ? 'item'
+        : 'items'
+      : cart.length === 1
+      ? 'article'
+      : 'articles';
   const { isOpen: isBranchOpen } = useBranchStatus();
   const statusLabels = t.menu?.status || {};
 
@@ -101,10 +109,10 @@ export const OrderModal = ({
 
   const isCartMode = !selectedItem && cart.length > 0;
   const hasOrderItems = Boolean(selectedItem) || cart.length > 0;
-  const orderLines = selectedItem
-    ? [{ item: selectedItem, quantity: 1 }]
-    : cart;
+  const orderLines = selectedItem ? [{ item: selectedItem, quantity: 1 }] : cart;
   const effectiveTotal = selectedItem ? selectedItem.priceNum || 0 : totalPrice;
+  const minOrderRemaining = Math.max(0, LOYALTY_CONFIG.minDeliveryOrderDzd - effectiveTotal);
+  const canSubmitDelivery = isBranchOpen && minOrderRemaining === 0;
 
   const selectedItemDesc = selectedItem
     ? (lang === 'ar' && selectedItem.desc_ar) ||
@@ -112,7 +120,6 @@ export const OrderModal = ({
       selectedItem.desc
     : '';
 
-  // Load saved customer profile & any active tracked order on mount
   useEffect(() => {
     try {
       const savedProfile = localStorage.getItem(PROFILE_STORAGE_KEY);
@@ -135,7 +142,6 @@ export const OrderModal = ({
     }
   }, []);
 
-  // Sync preferred branch and restore tracker if active order exists and cart is empty
   useEffect(() => {
     if (!isOpen) return;
     if (preferredBranchId && branchesInfo.some((b) => b.id === preferredBranchId)) {
@@ -148,7 +154,6 @@ export const OrderModal = ({
     }
   }, [preferredBranchId, isOpen]);
 
-  // Poll live order status when viewing tracker inside open modal
   useEffect(() => {
     if (!isOpen || step !== 'tracker' || !trackedOrder?.orderCode || !trackedOrder?.statusToken) {
       return;
@@ -166,15 +171,15 @@ export const OrderModal = ({
         );
         if (!res.ok || stopped) return;
         const data = await res.json();
-        const updated = {
-          ...data,
-          statusToken: trackedOrder.statusToken
-        };
+        const updated = { ...data, statusToken: trackedOrder.statusToken };
         setTrackedOrder(updated);
         try {
           localStorage.setItem(ACTIVE_ORDER_STORAGE_KEY, JSON.stringify(updated));
           if (data.clubMemberCode) {
             localStorage.setItem(CLUB_CODE_STORAGE_KEY, data.clubMemberCode);
+            window.dispatchEvent(
+              new CustomEvent('mo-club-updated', { detail: { code: data.clubMemberCode } })
+            );
           }
         } catch {
           // Ignore storage error
@@ -185,9 +190,7 @@ export const OrderModal = ({
     };
 
     fetchStatus();
-    if (terminalStatuses.has(trackedOrder.status)) {
-      return;
-    }
+    if (terminalStatuses.has(trackedOrder.status)) return;
 
     const timer = setInterval(fetchStatus, 5000);
     return () => {
@@ -196,7 +199,6 @@ export const OrderModal = ({
     };
   }, [isOpen, step, trackedOrder?.orderCode, trackedOrder?.statusToken, trackedOrder?.status]);
 
-  // Handle escape key
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) onClose();
@@ -205,13 +207,10 @@ export const OrderModal = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Focus management
   useEffect(() => {
     if (isOpen && !wasOpenRef.current) {
       previousFocusRef.current = document.activeElement;
-      requestAnimationFrame(() => {
-        closeBtnRef.current?.focus();
-      });
+      requestAnimationFrame(() => closeBtnRef.current?.focus());
     } else if (!isOpen && wasOpenRef.current) {
       if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
         previousFocusRef.current.focus();
@@ -221,7 +220,6 @@ export const OrderModal = ({
     wasOpenRef.current = isOpen;
   }, [isOpen]);
 
-  // Lock scroll & reset feedback states
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -298,7 +296,6 @@ export const OrderModal = ({
         setLocateNotice(`${flowT.locatedPrefix} ${closest.tabLabel} (${Math.round(minDist)} km)`);
         trackEvent('order_auto_locate', { branch: closest.id, distance_km: Math.round(minDist) });
 
-        // Best-effort neighborhood suggestion ONLY into address text if empty (no GPS stored)
         if (!customerAddress.trim()) {
           try {
             const controller = new AbortController();
@@ -320,7 +317,7 @@ export const OrderModal = ({
               }
             }
           } catch {
-            // Silent fallback: branch already localized accurately
+            // Silent fallback
           }
         }
         setIsLocating(false);
@@ -336,9 +333,7 @@ export const OrderModal = ({
   const handleUpsellAdd = (upsellItem) => {
     const fromMode = selectedItem ? 'single' : 'cart';
     if (selectedItem) {
-      if (getItemQuantity(selectedItem.id) === 0) {
-        addToCart(selectedItem, 1);
-      }
+      if (getItemQuantity(selectedItem.id) === 0) addToCart(selectedItem, 1);
       addToCart(upsellItem, 1);
       onPromoteToCart?.();
     } else {
@@ -350,6 +345,21 @@ export const OrderModal = ({
   const handleFirstClickOrder = () => {
     setFormError('');
     if (!hasOrderItems) return;
+    if (!isBranchOpen) {
+      setFormError(
+        flowT.closedNotice || 'Nos agences sont actuellement fermées (horaires : 11h30 – 01h00).'
+      );
+      return;
+    }
+    if (minOrderRemaining > 0) {
+      setFormError(
+        (
+          flowT.minOrderNotice ||
+          'Commande minimum livraison : 450 DA (ajoutez {remaining} DA).'
+        ).replace('{remaining}', minOrderRemaining.toLocaleString())
+      );
+      return;
+    }
 
     if (customerName.trim().length < 2) {
       setFormError(flowT.invalidName);
@@ -423,11 +433,8 @@ export const OrderModal = ({
         items_count: orderLines.length
       });
 
-      if (isCartMode) {
-        clearCart();
-      } else if (selectedItem) {
-        onPromoteToCart?.();
-      }
+      if (isCartMode) clearCart();
+      else if (selectedItem) onPromoteToCart?.();
 
       setTrackedOrder(data);
       setStep('tracker');
@@ -516,38 +523,33 @@ export const OrderModal = ({
     if (!ok) return;
     if (branchCopyTimeoutRef.current) clearTimeout(branchCopyTimeoutRef.current);
     setCopiedBranchId(branchId);
-    branchCopyTimeoutRef.current = setTimeout(() => {
-      setCopiedBranchId(null);
-    }, 2000);
+    branchCopyTimeoutRef.current = setTimeout(() => setCopiedBranchId(null), 2000);
   };
 
   const renderUpsellStrip = () => (
     <div className="mb-4" data-upsell-strip="true">
-      <div className="text-[11px] font-mono font-black uppercase tracking-wider text-black/75 mb-2 flex items-center justify-between gap-2">
+      <div className="text-[13px] font-semibold uppercase tracking-wider text-[#625B51] mb-2 flex items-center justify-between gap-2">
         <span>{t.menu?.upsell?.title || 'Ajouter une boisson ou un accompagnement ?'}</span>
-        <span className="text-[11px] font-mono font-black text-black bg-mo-yellow px-2 py-0.5 rounded border border-black whitespace-nowrap shrink-0">
-          + 1-TAP
-        </span>
       </div>
 
-      <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar pb-1">
+      <div className="flex items-center gap-2.5 overflow-x-auto hide-scrollbar pb-1">
         {upsellItems.map((item) => (
           <div
             key={item.id}
-            className="flex-shrink-0 bg-white border-2 border-black rounded-xl p-2 flex items-center gap-2.5 min-w-[205px] max-w-[235px]"
+            className="flex-shrink-0 bg-white border border-[#171411]/12 rounded-xl p-2 flex items-center gap-2.5 min-w-[205px] max-w-[235px]"
           >
             <img
               src={item.image}
               alt={item.name}
-              className="w-10 h-10 rounded-lg object-cover border border-black bg-[#F3EBDC] shrink-0"
+              className="w-10 h-10 rounded-lg object-cover bg-[#F7F4EE] shrink-0"
               width="40"
               height="40"
             />
             <div className="min-w-0 flex-1">
-              <h3 className="font-display uppercase text-xs text-black truncate leading-tight">
+              <h3 className="font-bold uppercase text-sm text-[#171411] truncate leading-tight">
                 {item.name}
               </h3>
-              <div className="font-mono text-[11px] font-bold text-mo-orange" dir="ltr">
+              <div className="font-mono text-xs font-bold text-[#B8440A]" dir="ltr">
                 {item.price}
               </div>
             </div>
@@ -555,11 +557,11 @@ export const OrderModal = ({
               type="button"
               data-upsell-add={item.id}
               onClick={() => handleUpsellAdd(item)}
-              className="w-11 h-11 rounded-lg bg-mo-orange hover:bg-mo-yellow text-black border border-black flex items-center justify-center font-black transition-all active:scale-90 cursor-pointer shrink-0"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-[4px] bg-[#171411] hover:bg-[#C4490B] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
               title={`Add ${item.name}`}
               aria-label={`Add ${item.name}`}
             >
-              <Plus className="w-4 h-4 text-black" aria-hidden="true" />
+              <Plus className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         ))}
@@ -574,45 +576,47 @@ export const OrderModal = ({
       className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      {/* Backdrop */}
       <div
         onClick={onClose}
-        className="mo-backdrop-in fixed inset-0 bg-black/75 backdrop-blur-sm cursor-pointer"
+        className="mo-backdrop-in fixed inset-0 bg-[#15110D]/70 backdrop-blur-sm cursor-pointer"
         aria-hidden="true"
       />
 
-      {/* 3-Section Modal Dialog */}
       <div
-        className="mo-modal-up relative w-full max-w-xl bg-[#FFFDF5] border-3 border-black rounded-t-3xl sm:rounded-3xl z-10 max-h-[92vh] flex flex-col overflow-hidden p-0 shadow-[8px_8px_0px_#000] text-[#111111]"
+        className="mo-modal-up relative w-full max-w-xl bg-[#FBFAF7] border border-[#171411]/12 rounded-t-2xl sm:rounded-2xl z-10 max-h-[92vh] flex flex-col overflow-hidden p-0 shadow-[0_28px_72px_rgba(23,20,17,0.28)] text-[#171411]"
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
       >
-        {/* Fixed Top Header */}
-        <div className="shrink-0 px-5 sm:px-7 pt-5 sm:pt-6 pb-3.5 border-b-2 border-black bg-[#FFFDF5] flex items-start justify-between gap-4">
+        {/* Top Header */}
+        <div className="shrink-0 px-5 sm:px-7 pt-5 pb-3.5 border-b border-[#171411]/10 bg-white flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
-            <h2 id="modal-title" className="text-2xl sm:text-4xl font-display uppercase tracking-wider text-black truncate">
+            <h2
+              id="modal-title"
+              className="text-xl sm:text-2xl font-black uppercase tracking-tight text-[#171411] truncate"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
               {step === 'tracker' && trackedOrder
                 ? `${flowT.trackerTitle} #${trackedOrder.orderCode?.replace(/^MO-/, '')}`
                 : selectedItem
                 ? selectedItem.name
                 : isCartMode
-                ? (t.menu?.orderTray || 'Panier de Commande')
-                : (t.menu?.title || 'MO PIZZA')}
+                ? t.menu?.orderTray || 'Panier de Commande'
+                : t.menu?.title || 'MO PIZZA'}
             </h2>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
               <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-black uppercase border border-black ${
-                  isBranchOpen ? 'bg-emerald-300 text-black' : 'bg-rose-200 text-black'
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase ${
+                  isBranchOpen ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'
                 }`}
               >
                 <span
-                  className={`w-2 h-2 rounded-full border border-black ${isBranchOpen ? 'bg-emerald-700' : 'bg-rose-600'}`}
+                  className={`w-1.5 h-1.5 rounded-full ${isBranchOpen ? 'bg-emerald-600' : 'bg-rose-500'}`}
                   aria-hidden="true"
                 />
-                {isBranchOpen ? (statusLabels.open || 'Ouvert') : (statusLabels.closed || 'Fermé')}
+                {isBranchOpen ? statusLabels.open || 'Ouvert' : statusLabels.closed || 'Fermé'}
               </span>
-              <span className="text-[11px] font-mono font-bold text-[#333333]">
+              <span className="text-xs font-mono text-[#625B51]">
                 {statusLabels.hours || 'Ouvert 7j/7 • 11h30 – 01h00'}
               </span>
             </div>
@@ -623,7 +627,7 @@ export const OrderModal = ({
             type="button"
             onClick={onClose}
             aria-label={t.menu?.close || 'Close'}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2.5 bg-white hover:bg-mo-orange text-black border-2 border-black rounded-xl transition-colors shrink-0 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/12 rounded-[4px] transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -631,23 +635,22 @@ export const OrderModal = ({
 
         {/* Scrollable Middle Body */}
         <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-7 pt-4 pb-6 space-y-4">
-          {/* TRACKER STEP */}
           {step === 'tracker' && trackedOrder ? (
             <div data-order-tracker="true" className="space-y-4">
-              <div className="rounded-3xl bg-white border-3 border-black p-5 shadow-[4px_4px_0px_#000] space-y-4">
+              <div className="rounded-2xl bg-white border border-[#171411]/10 p-5 shadow-[0_8px_24px_rgba(23,20,17,0.05)] space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-black uppercase text-[#333333]" dir="ltr">
+                  <span className="font-mono text-[13px] font-bold uppercase text-[#625B51]" dir="ltr">
                     {trackedOrder.orderCode} • {trackerBranch.tabLabel}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-black font-mono text-xs font-black uppercase ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[13px] font-bold uppercase ${
                       trackedOrder.status === 'calling'
-                        ? 'bg-mo-orange text-black'
+                        ? 'bg-[#F1EEE7] text-[#B8440A]'
                         : trackedOrder.status === 'accepted' || trackedOrder.status === 'completed'
-                        ? 'bg-emerald-300 text-black'
+                        ? 'bg-emerald-50 text-emerald-800'
                         : trackedOrder.status === 'rejected'
-                        ? 'bg-rose-200 text-black'
-                        : 'bg-mo-yellow text-black'
+                        ? 'bg-rose-50 text-rose-800'
+                        : 'bg-[#F1EEE7] text-[#171411]'
                     }`}
                   >
                     {trackedOrder.status === 'calling' ? (
@@ -662,42 +665,42 @@ export const OrderModal = ({
                 </div>
 
                 {trackedOrder.rejectionReason && (
-                  <p className="text-xs font-bold text-rose-700">
+                  <p className="text-sm font-semibold text-rose-700">
                     {trackedOrder.rejectionReason}
                   </p>
                 )}
 
-                <div className="rounded-2xl bg-[#FFF8E7] border-2 border-black/20 p-3.5 space-y-2 text-xs">
+                <div className="rounded-xl bg-[#FBFAF7] border border-[#171411]/10 p-3.5 space-y-2 text-sm">
                   {Array.isArray(trackedOrder.items) &&
                     trackedOrder.items.map((line) => (
-                      <div key={line.id} className="flex items-center justify-between font-bold text-black">
+                      <div key={line.id} className="flex items-center justify-between font-semibold text-[#171411]">
                         <span>
                           {line.quantity}x {line.name}
                         </span>
                         <span className="font-mono" dir="ltr">
-                          {(line.priceNum * line.quantity).toLocaleString()} DA
+                          {(line.priceNum * line.quantity).toLocaleString(numLocale)} DA
                         </span>
                       </div>
                     ))}
-                  <div className="pt-2 border-t border-black/15 flex items-center justify-between font-black text-sm text-black">
+                  <div className="pt-2 border-t border-[#171411]/10 flex items-center justify-between font-bold text-sm sm:text-base text-[#171411]">
                     <span>{t.menu?.total || 'Total'}</span>
-                    <span className="font-mono" dir="ltr">
-                      {Number(trackedOrder.totalDzd || 0).toLocaleString()} DA
+                    <span className="font-mono text-[#B8440A]" dir="ltr">
+                      {Number(trackedOrder.totalDzd || 0).toLocaleString(numLocale)} DA
                     </span>
                   </div>
                 </div>
 
                 {trackedOrder.pointsAwarded > 0 && (
-                  <div className="rounded-2xl bg-[#111111] text-mo-yellow border-2 border-black px-4 py-3 flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-2 font-mono text-xs font-black uppercase">
+                  <div className="rounded-xl bg-[#15110D] text-[#F4BC2E] px-4 py-3 flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 font-mono text-[13px] font-bold uppercase">
                       <Gift className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>+{trackedOrder.pointsAwarded.toLocaleString()} pts MO CLUB</span>
+                      <span>+{trackedOrder.pointsAwarded.toLocaleString(numLocale)} pts MO CLUB</span>
                     </span>
                     {trackedOrder.clubMemberCode && (
                       <a
                         href="#club"
                         onClick={onClose}
-                        className="font-mono text-xs font-black underline underline-offset-4 text-white hover:text-mo-orange"
+                        className="font-mono text-[13px] font-bold underline underline-offset-4 text-white hover:text-[#ED732D]"
                         dir="ltr"
                       >
                         {trackedOrder.clubMemberCode}
@@ -709,66 +712,71 @@ export const OrderModal = ({
                 <button
                   type="button"
                   onClick={handleStartNewOrder}
-                  className="w-full min-h-[44px] rounded-xl bg-white hover:bg-mo-yellow text-black border-2 border-black font-mono text-xs font-black uppercase cursor-pointer transition-colors"
+                  className="w-full min-h-[44px] rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
                 >
                   {flowT.trackerNewOrder}
                 </button>
               </div>
             </div>
           ) : step === 'confirm' && hasOrderItems ? (
-            /* STEP 2 CONFIRMATION OVERLAY */
             <div data-order-confirm-panel="true" className="space-y-4">
-              <div className="rounded-3xl bg-white border-3 border-black p-5 shadow-[5px_5px_0px_#000] space-y-4">
+              <div className="rounded-2xl bg-white border border-[#171411]/10 p-5 space-y-4">
                 <div>
-                  <h3 className="font-display uppercase text-3xl text-black leading-none">
+                  <h3
+                    className="text-2xl font-black uppercase text-[#171411] leading-none"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
                     {flowT.confirmTitle}
                   </h3>
-                  <p className="text-xs text-[#333333] font-medium mt-1.5 leading-relaxed">
+                  <p className="text-sm text-[#3C372F] mt-1.5 leading-relaxed">
                     {flowT.confirmSubtitle}
                   </p>
                 </div>
 
-                <div className="divide-y divide-black/15 rounded-2xl bg-[#FFF8E7] border-2 border-black px-4 py-1 text-sm">
+                <div className="divide-y divide-[#171411]/10 rounded-xl bg-[#FBFAF7] border border-[#171411]/10 px-4 py-1 text-sm">
                   <div className="py-2.5 flex items-center justify-between gap-3">
-                    <span className="font-mono text-xs font-bold uppercase text-[#333333]">
+                    <span className="font-mono text-[13px] font-semibold uppercase text-[#625B51]">
                       {flowT.confirmBranch}
                     </span>
-                    <span className="font-sans font-black text-black">
+                    <span className="font-sans font-bold text-[#171411]">
                       MO PIZZA — {activeBranch.tabLabel}
                     </span>
                   </div>
                   <div className="py-2.5 flex items-center justify-between gap-3">
-                    <span className="font-mono text-xs font-bold uppercase text-[#333333]">
+                    <span className="font-mono text-[13px] font-semibold uppercase text-[#625B51]">
                       {flowT.phoneLabel}
                     </span>
-                    <span className="font-mono font-black text-black" dir="ltr">
+                    <span className="font-mono font-bold text-[#171411]" dir="ltr">
                       {customerPhone}
                     </span>
                   </div>
                   <div className="py-2.5 flex items-start justify-between gap-3">
-                    <span className="font-mono text-xs font-bold uppercase text-[#333333] shrink-0">
+                    <span className="font-mono text-[13px] font-semibold uppercase text-[#625B51] shrink-0">
                       {flowT.confirmAddress}
                     </span>
-                    <span className="font-sans font-bold text-black text-end break-words">
+                    <span className="font-sans font-semibold text-[#171411] text-end break-words">
                       {customerAddress}
                     </span>
                   </div>
                   <div className="py-2.5 flex items-center justify-between gap-3">
-                    <span className="font-mono text-xs font-bold uppercase text-[#333333]">
+                    <span className="font-mono text-[13px] font-semibold uppercase text-[#625B51]">
                       {t.menu?.total || 'Total'}
                     </span>
-                    <span className="font-mono font-black text-lg text-mo-orange" dir="ltr">
-                      {effectiveTotal.toLocaleString()} DA
+                    <span className="font-mono font-bold text-lg text-[#B8440A]" dir="ltr">
+                      {effectiveTotal.toLocaleString(numLocale)} DA
                     </span>
                   </div>
                   {clubOptIn && (
-                    <div className="py-2.5 flex items-center justify-between gap-3">
-                      <span className="font-mono text-xs font-bold uppercase text-[#333333]">
-                        {flowT.confirmClub}
-                      </span>
-                      <span className="font-mono font-black text-emerald-700" dir="ltr">
-                        +{effectiveTotal.toLocaleString()} pts
-                      </span>
+                    <div className="py-2.5 space-y-1">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-mono text-[13px] font-semibold uppercase text-[#625B51]">
+                          {flowT.confirmClub}
+                        </span>
+                        <span className="font-mono font-bold text-emerald-700" dir="ltr">
+                          +{effectiveTotal.toLocaleString(numLocale)} pts
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#625B51]">{flowT.clubInStoreRedeemNote}</p>
                     </div>
                   )}
                 </div>
@@ -776,7 +784,7 @@ export const OrderModal = ({
                 {formError && (
                   <div
                     role="alert"
-                    className="rounded-xl bg-rose-100 border-2 border-black px-3.5 py-2.5 text-xs font-bold text-black"
+                    className="rounded-lg bg-rose-50 border border-rose-300 px-3.5 py-2.5 text-sm font-semibold text-rose-900"
                   >
                     {formError}
                   </div>
@@ -787,7 +795,7 @@ export const OrderModal = ({
                     type="button"
                     onClick={() => setStep('form')}
                     disabled={isSubmitting}
-                    className="min-h-[48px] px-4 py-2.5 rounded-2xl bg-white hover:bg-mo-yellow text-black border-2 border-black font-sans font-black text-xs uppercase tracking-wider cursor-pointer transition-colors"
+                    className="min-h-[48px] px-4 py-2.5 rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans font-bold text-[13px] uppercase tracking-wider cursor-pointer transition-colors"
                   >
                     {flowT.editBtn}
                   </button>
@@ -796,7 +804,7 @@ export const OrderModal = ({
                     data-order-confirm-submit="true"
                     onClick={handleConfirmSendOrder}
                     disabled={isSubmitting}
-                    className="sm:col-span-2 min-h-[52px] px-5 py-3 rounded-2xl bg-mo-orange hover:bg-mo-yellow disabled:opacity-60 text-black border-2 border-black shadow-[4px_4px_0px_#000] font-sans font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    className="sm:col-span-2 min-h-[48px] px-5 py-3 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-60 text-white font-sans font-bold text-sm uppercase tracking-[0.08em] flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
                     <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>{isSubmitting ? flowT.sendingBtn : flowT.confirmBtn}</span>
@@ -805,28 +813,27 @@ export const OrderModal = ({
               </div>
             </div>
           ) : (
-            /* STEP 1: COMPACT CART + DELIVERY FORM FIRST + UPSELLS BELOW */
             <>
               {isCartMode && (
                 <div>
-                  <div className="flex items-center justify-between mb-2 text-xs font-mono text-[#333333] uppercase font-black">
+                  <div className="flex items-center justify-between mb-2 text-[13px] font-mono text-[#625B51] uppercase font-bold">
                     <span>
-                      {cart.length} {t.menu?.items || 'articles'} •{' '}
-                      <bdi dir="ltr" className="text-black">
-                        {totalPrice.toLocaleString()} DA
+                      {cart.length} {itemUnit} •{' '}
+                      <bdi dir="ltr" className="text-[#171411]">
+                        {totalPrice.toLocaleString(numLocale)} DA
                       </bdi>
                     </span>
                     <button
                       type="button"
                       onClick={clearCart}
-                      className="inline-flex items-center justify-end gap-1 min-w-[44px] min-h-[44px] px-2 -my-2 text-red-600 hover:text-red-700 transition-colors cursor-pointer font-black"
+                      className="inline-flex items-center justify-end gap-1 min-w-[44px] min-h-[44px] px-2 -my-2 text-rose-700 hover:text-rose-800 transition-colors cursor-pointer font-semibold"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{t.menu?.clear || 'Vider'}</span>
                     </button>
                   </div>
 
-                  <div className="divide-y divide-black/10 max-h-36 overflow-y-auto pr-1 rounded-2xl bg-white border-2 border-black p-2.5">
+                  <div className="divide-y divide-[#171411]/8 max-h-48 overflow-y-auto rounded-xl bg-white border border-[#171411]/10 p-3">
                     {cart.map((entry) => {
                       const lineTotal = (entry.item.priceNum || 0) * entry.quantity;
                       return (
@@ -835,43 +842,43 @@ export const OrderModal = ({
                             <img
                               src={entry.item.image || '/images/menu/margarita.webp'}
                               alt={entry.item.name}
-                              className="w-10 h-10 rounded-lg object-cover shrink-0 border-2 border-black bg-[#F3EBDC]"
+                              className="w-10 h-10 rounded-lg object-cover shrink-0 bg-[#F7F4EE]"
                             />
                             <div className="min-w-0">
-                              <h3 className="font-display uppercase text-sm text-black truncate">
+                              <h3 className="font-bold uppercase text-sm text-[#171411] truncate">
                                 {entry.item.name}
                               </h3>
-                              <div className="font-mono text-[11px] font-bold text-mo-orange" dir="ltr">
+                              <div className="font-mono text-xs font-semibold text-[#B8440A]" dir="ltr">
                                 {entry.item.price}
                               </div>
                             </div>
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
-                            <div className="flex items-center bg-[#FFFDF5] border-2 border-black rounded-lg p-0.5">
+                            <div className="flex items-center bg-[#FBFAF7] border border-[#171411]/12 rounded-[4px]">
                               <button
                                 type="button"
                                 onClick={() => updateQuantity(entry.item.id, -1)}
-                                className="w-10 h-10 flex items-center justify-center text-black hover:bg-black hover:text-white rounded cursor-pointer transition-colors"
+                                className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-[#171411] hover:bg-[#F1EEE7] cursor-pointer transition-colors"
                                 aria-label="Decrease"
                               >
                                 <Minus className="w-3.5 h-3.5" />
                               </button>
-                              <span className="font-mono font-black text-xs px-1.5 text-black">
+                              <span className="font-mono font-bold text-sm px-1.5 text-[#171411]">
                                 {entry.quantity}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => updateQuantity(entry.item.id, 1)}
-                                className="w-10 h-10 flex items-center justify-center text-black hover:bg-black hover:text-white rounded cursor-pointer transition-colors"
+                                className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-[#171411] hover:bg-[#F1EEE7] cursor-pointer transition-colors"
                                 aria-label="Increase"
                               >
                                 <Plus className="w-3.5 h-3.5" />
                               </button>
                             </div>
 
-                            <span className="font-mono font-black text-xs sm:text-sm text-black w-16 text-end" dir="ltr">
-                              {lineTotal.toLocaleString()} DA
+                            <span className="font-mono font-bold text-sm sm:text-[15px] text-[#171411] w-20 text-end tabular-nums" dir="ltr">
+                              {lineTotal.toLocaleString(numLocale)} DA
                             </span>
                           </div>
                         </div>
@@ -882,8 +889,8 @@ export const OrderModal = ({
               )}
 
               {selectedItem && (
-                <div className="flex items-center gap-3 p-3 bg-white border-2 border-black rounded-2xl">
-                  <div className="w-14 h-14 rounded-xl overflow-hidden shrink-0 border-2 border-black bg-[#F3EBDC]">
+                <div className="flex items-center gap-3 p-3 bg-white border border-[#171411]/10 rounded-xl">
+                  <div className="w-14 h-14 rounded-lg overflow-hidden shrink-0 bg-[#F7F4EE]">
                     <img
                       src={selectedItem.image || '/images/menu/margarita.webp'}
                       alt={selectedItem.name}
@@ -894,37 +901,35 @@ export const OrderModal = ({
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-display uppercase text-lg text-black truncate">
+                      <h3 className="font-bold uppercase text-[15px] text-[#171411] truncate">
                         {selectedItem.name}
                       </h3>
                       <span
-                        className="font-mono text-xs font-black text-black px-2.5 py-1 rounded-full bg-mo-yellow border-2 border-black shrink-0"
+                        className="font-mono text-sm font-bold text-[#B8440A] shrink-0"
                         dir="ltr"
                       >
                         {selectedItem.price}
                       </span>
                     </div>
-                    <p className="text-xs text-[#444444] line-clamp-1 mt-0.5">
-                      {selectedItemDesc}
-                    </p>
+                    <p className="text-sm text-[#625B51] line-clamp-1 mt-0.5">{selectedItemDesc}</p>
                   </div>
                 </div>
               )}
 
               {!hasOrderItems && (
-                <div className="text-center py-5 px-4 bg-white border-2 border-black rounded-2xl">
-                  <ShoppingBag className="w-9 h-9 text-mo-orange mx-auto mb-2" aria-hidden="true" />
-                  <h3 className="font-display uppercase text-lg text-black mb-1">
+                <div className="text-center py-6 px-4 bg-white border border-[#171411]/10 rounded-xl">
+                  <ShoppingBag className="w-8 h-8 text-[#ED732D] mx-auto mb-2" aria-hidden="true" />
+                  <h3 className="font-bold uppercase text-base text-[#171411] mb-1">
                     {t.menu?.emptyCart || 'Votre panier est vide'}
                   </h3>
-                  <p className="text-xs text-[#444444] max-w-xs mx-auto">
+                  <p className="text-sm text-[#625B51] max-w-xs mx-auto">
                     {t.menu?.emptyCartSub || 'Appelez directement votre agence ci-dessous pour commander !'}
                   </p>
                   {trackedOrder && (
                     <button
                       type="button"
                       onClick={() => setStep('tracker')}
-                      className="mt-3 min-h-[44px] px-4 py-2 rounded-xl bg-mo-yellow border-2 border-black font-mono text-xs font-black uppercase text-black cursor-pointer"
+                      className="mt-3 min-h-[44px] px-4 py-2 rounded-[4px] bg-[#171411] text-white font-sans text-[13px] font-bold uppercase cursor-pointer"
                     >
                       {flowT.trackerTitle} #{trackedOrder.orderCode?.replace(/^MO-/, '')}
                     </button>
@@ -932,15 +937,14 @@ export const OrderModal = ({
                 </div>
               )}
 
-              {/* Delivery Form Immediately Visible Above Upsell */}
               {hasOrderItems && (
                 <div
                   data-order-delivery-form="true"
-                  className="rounded-2xl bg-white border-2 border-black p-3.5 space-y-2.5"
+                  className="rounded-xl bg-white border border-[#171411]/10 p-4 space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-xs font-black uppercase text-black">
-                      <MapPin className="w-4 h-4 text-mo-orange shrink-0" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-wider text-[#171411]">
+                      <MapPin className="w-4 h-4 text-[#B8440A] shrink-0" aria-hidden="true" />
                       <span>{flowT.sectionTitle}</span>
                     </span>
 
@@ -949,15 +953,15 @@ export const OrderModal = ({
                       data-order-locate="true"
                       onClick={handleAutoLocate}
                       disabled={isLocating}
-                      className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#FFF8E7] hover:bg-mo-yellow text-black border-2 border-black font-mono text-[11px] font-black uppercase inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="min-h-[44px] px-3 py-1.5 rounded-[4px] bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
-                      <Navigation className="w-3.5 h-3.5 text-mo-orange shrink-0" aria-hidden="true" />
+                      <Navigation className="w-3.5 h-3.5 text-[#B8440A] shrink-0" aria-hidden="true" />
                       <span>{isLocating ? flowT.locating : flowT.locateMe}</span>
                     </button>
                   </div>
 
                   {locateNotice && (
-                    <p className="text-[11px] font-mono font-bold text-[#333333] bg-[#FFF8E7] border border-black/20 rounded-xl px-3 py-1.5">
+                    <p className="text-[13px] font-medium text-[#3C372F] bg-[#F1EEE7] rounded-lg px-3 py-2">
                       {locateNotice}
                     </p>
                   )}
@@ -965,7 +969,7 @@ export const OrderModal = ({
                   {formError && (
                     <div
                       role="alert"
-                      className="rounded-xl bg-rose-100 border-2 border-black px-3.5 py-2 text-xs font-bold text-black"
+                      className="rounded-lg bg-rose-50 border border-rose-300 px-3.5 py-2 text-sm font-semibold text-rose-900"
                     >
                       {formError}
                     </div>
@@ -975,7 +979,7 @@ export const OrderModal = ({
                     <div>
                       <label
                         htmlFor="order-customer-name"
-                        className="block font-mono text-[11px] font-black uppercase text-[#111111] mb-1"
+                        className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1"
                       >
                         {flowT.nameLabel}
                       </label>
@@ -987,14 +991,14 @@ export const OrderModal = ({
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
                         placeholder={flowT.namePlaceholder}
-                        className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#FFFDF5] text-[#111111] placeholder:text-[#555555] border-2 border-black font-sans text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-mo-orange"
+                        className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-sans text-base sm:text-[15px] font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
                       />
                     </div>
 
                     <div>
                       <label
                         htmlFor="order-customer-phone"
-                        className="block font-mono text-[11px] font-black uppercase text-[#111111] mb-1"
+                        className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1"
                       >
                         {flowT.phoneLabel}
                       </label>
@@ -1006,7 +1010,7 @@ export const OrderModal = ({
                         value={customerPhone}
                         onChange={(e) => setCustomerPhone(e.target.value)}
                         placeholder={flowT.phonePlaceholder}
-                        className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#FFFDF5] text-[#111111] placeholder:text-[#555555] border-2 border-black font-mono text-sm font-bold focus:outline-hidden focus:ring-2 focus:ring-mo-orange"
+                        className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-mono text-base sm:text-[15px] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
                       />
                     </div>
                   </div>
@@ -1014,7 +1018,7 @@ export const OrderModal = ({
                   <div>
                     <label
                       htmlFor="order-customer-address"
-                      className="block font-mono text-[11px] font-black uppercase text-[#111111] mb-1"
+                      className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1"
                     >
                       {flowT.addressLabel}
                     </label>
@@ -1026,14 +1030,14 @@ export const OrderModal = ({
                       value={customerAddress}
                       onChange={(e) => setCustomerAddress(e.target.value)}
                       placeholder={flowT.addressPlaceholder}
-                      className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#FFFDF5] text-[#111111] placeholder:text-[#555555] border-2 border-black font-sans text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-mo-orange"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-sans text-base sm:text-[15px] font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="order-customer-note"
-                      className="block font-mono text-[11px] font-bold uppercase text-[#333333] mb-1"
+                      className="block text-xs font-semibold uppercase tracking-wider text-[#625B51] mb-1"
                     >
                       {flowT.noteLabel}
                     </label>
@@ -1044,7 +1048,7 @@ export const OrderModal = ({
                       value={customerNote}
                       onChange={(e) => setCustomerNote(e.target.value)}
                       placeholder={flowT.notePlaceholder}
-                      className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#FFFDF5] text-[#111111] placeholder:text-[#555555] border-2 border-black/40 font-sans text-xs font-medium focus:outline-hidden focus:ring-2 focus:ring-mo-orange"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/12 font-sans text-base sm:text-[15px] font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
                     />
                   </div>
 
@@ -1053,26 +1057,25 @@ export const OrderModal = ({
                       type="checkbox"
                       checked={clubOptIn}
                       onChange={(e) => setClubOptIn(e.target.checked)}
-                      className="w-5 h-5 accent-mo-orange rounded border-2 border-black cursor-pointer shrink-0"
+                      className="w-4 h-4 accent-[#C4490B] rounded cursor-pointer shrink-0"
                     />
-                    <span className="text-xs font-bold text-[#111111] leading-snug">
+                    <span className="text-[13px] font-semibold text-[#171411] leading-snug">
                       {flowT.clubOptIn}
                     </span>
                   </label>
                 </div>
               )}
 
-              {/* Quick Upsell Strip + Total Share Row (below delivery fields) */}
               {hasOrderItems && renderUpsellStrip()}
 
               {isCartMode && (
-                <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-mo-yellow border-2 border-black rounded-2xl shadow-[3px_3px_0px_#000]">
+                <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-[#F1EEE7] rounded-xl border border-[#171411]/10">
                   <div>
-                    <span className="text-xs font-mono uppercase tracking-wider text-black/80 font-bold block">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[#625B51] block">
                       {t.menu?.total || 'Total'}
                     </span>
-                    <span className="text-2xl font-mono font-black text-black" dir="ltr">
-                      {totalPrice.toLocaleString()} DA
+                    <span className="text-xl font-mono font-bold text-[#171411]" dir="ltr">
+                      {totalPrice.toLocaleString(numLocale)} DA
                     </span>
                   </div>
 
@@ -1081,20 +1084,24 @@ export const OrderModal = ({
                       type="button"
                       data-copy-order="true"
                       onClick={handleCopyOrder}
-                      className="inline-flex items-center gap-1.5 min-h-[44px] bg-white hover:bg-mo-orange text-black font-mono text-xs uppercase px-3 py-2 rounded-xl transition-colors border-2 border-black font-black cursor-pointer active:scale-95"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] bg-white hover:bg-[#FBFAF7] text-[#171411] font-sans text-[13px] uppercase px-3 py-2 rounded-[4px] transition-colors border border-[#171411]/15 font-bold cursor-pointer"
                     >
-                      {copied ? <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
-                      <span>{copied ? (t.menu?.copiedReceipt || 'Copié !') : (t.menu?.copyReceipt || 'Copier')}</span>
+                      {copied ? (
+                        <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+                      ) : (
+                        <Copy className="w-4 h-4" aria-hidden="true" />
+                      )}
+                      <span>{copied ? t.menu?.copiedReceipt || 'Copié !' : t.menu?.copyReceipt || 'Copier'}</span>
                     </button>
 
                     <button
                       type="button"
                       data-share-order="true"
                       onClick={handleShareOrder}
-                      className="inline-flex items-center gap-1.5 min-h-[44px] bg-black hover:bg-mo-orange text-mo-yellow hover:text-black font-mono text-xs uppercase px-3 py-2 rounded-xl transition-colors border-2 border-black font-black cursor-pointer active:scale-95"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] bg-[#171411] hover:bg-[#C4490B] text-white font-sans text-[13px] uppercase px-3 py-2 rounded-[4px] transition-colors font-bold cursor-pointer"
                     >
                       {shared ? <Check className="w-4 h-4" aria-hidden="true" /> : <Share2 className="w-4 h-4" aria-hidden="true" />}
-                      <span>{shared ? (t.menu?.sharedOrder || 'Partagé !') : (t.menu?.shareOrder || 'Partager')}</span>
+                      <span>{shared ? t.menu?.sharedOrder || 'Partagé !' : t.menu?.shareOrder || 'Partager'}</span>
                     </button>
                   </div>
                 </div>
@@ -1103,13 +1110,12 @@ export const OrderModal = ({
           )}
         </div>
 
-        {/* Pinned Sticky Bottom Dock (Hidden during Step 2 confirm overlay to keep 2-click focus crisp) */}
+        {/* Sticky Bottom Branch & Action Dock */}
         {step !== 'confirm' && (
           <div
             data-active-branch-card={activeBranch.id}
-            className="shrink-0 px-5 sm:px-7 pt-3 pb-4 sm:pb-5 border-t-2 border-black bg-[#FFF9E6]"
+            className="shrink-0 px-5 sm:px-7 pt-3 pb-4 sm:pb-5 border-t border-[#171411]/10 bg-white"
           >
-            {/* Compact 1-Row Horizontally Scrollable 5-City Selector */}
             <div className="relative mb-2.5">
               <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1 pe-7 sm:pe-0" data-modal-city-tabs="true">
                 {branches.map((branch) => {
@@ -1125,13 +1131,13 @@ export const OrderModal = ({
                         setActiveBranchId(branch.id);
                         onSelectBranch?.(branch.id);
                       }}
-                      className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-black font-mono text-xs uppercase font-black whitespace-nowrap inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-95 ${
+                      className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-[4px] border text-xs sm:text-[13px] uppercase font-bold whitespace-nowrap inline-flex items-center gap-1 transition-colors cursor-pointer ${
                         isActive
-                          ? 'bg-black text-mo-yellow'
-                          : 'bg-white text-black hover:bg-mo-yellow'
+                          ? 'bg-[#171411] text-white border-[#171411]'
+                          : 'bg-[#FBFAF7] text-[#171411] border-[#171411]/14 hover:bg-[#F1EEE7]'
                       }`}
                     >
-                      {isPref && <Star className="w-3 h-3 fill-current shrink-0" aria-hidden="true" />}
+                      {isPref && <Star className="w-3 h-3 fill-current text-[#F4BC2E] shrink-0" aria-hidden="true" />}
                       <span>{branch.tabLabel}</span>
                     </button>
                   );
@@ -1141,27 +1147,49 @@ export const OrderModal = ({
                 aria-hidden="true"
                 className={`pointer-events-none absolute inset-y-0 end-0 w-7 sm:hidden ${
                   isRtl ? 'bg-gradient-to-r' : 'bg-gradient-to-l'
-                } from-[#FFF9E6] to-transparent`}
+                } from-white to-transparent`}
               />
             </div>
 
-            {/* Primary CTA: 2-Click Order Submit when ordering items */}
             {hasOrderItems && step === 'form' && (
-              <button
-                type="button"
-                data-modal-order-submit="true"
-                onClick={handleFirstClickOrder}
-                className="w-full min-h-[52px] mb-2 inline-flex items-center justify-center gap-2.5 bg-mo-orange hover:bg-mo-yellow text-black font-sans font-black px-4 py-3 rounded-xl text-sm sm:text-base uppercase tracking-wider border-2 border-black shadow-[3px_3px_0px_#000] transition-all cursor-pointer active:scale-95"
-              >
-                <Send className="w-4 h-4 text-black shrink-0" aria-hidden="true" />
-                <span>
-                  {flowT.primaryOrderBtn} ({activeBranch.city}) —{' '}
-                  <bdi dir="ltr">{effectiveTotal.toLocaleString()} DA</bdi>
-                </span>
-              </button>
+              <>
+                {!isBranchOpen ? (
+                  <p
+                    role="status"
+                    data-order-closed-notice="true"
+                    className="mb-2 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-[13px] font-semibold text-rose-900"
+                  >
+                    {flowT.closedNotice || 'Nos agences sont actuellement fermées (horaires : 11h30 – 01h00).'}
+                  </p>
+                ) : minOrderRemaining > 0 ? (
+                  <p
+                    role="status"
+                    data-order-min-notice="true"
+                    className="mb-2 rounded-lg bg-[#F1EEE7] border border-[#171411]/12 px-3 py-2 text-[13px] font-semibold text-[#171411]"
+                  >
+                    {(
+                      flowT.minOrderNotice ||
+                      'Commande minimum livraison : 450 DA (ajoutez {remaining} DA).'
+                    ).replace('{remaining}', minOrderRemaining.toLocaleString(numLocale))}
+                  </p>
+                ) : null}
+
+                <button
+                  type="button"
+                  data-modal-order-submit="true"
+                  disabled={!canSubmitDelivery}
+                  onClick={handleFirstClickOrder}
+                  className="w-full min-h-[48px] mb-2 inline-flex items-center justify-center gap-2 bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-50 disabled:cursor-not-allowed text-white font-sans font-bold px-4 py-3 rounded-[4px] text-sm uppercase tracking-[0.08em] transition-colors cursor-pointer"
+                >
+                  <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {flowT.primaryOrderBtn} ({activeBranch.city}) —{' '}
+                    <bdi dir="ltr">{effectiveTotal.toLocaleString(numLocale)} DA</bdi>
+                  </span>
+                </button>
+              </>
             )}
 
-            {/* Optional Direct Call Button */}
             <a
               href={`tel:${activeBranch.phone.replace(/\s+/g, '')}`}
               data-modal-primary-call="true"
@@ -1173,40 +1201,41 @@ export const OrderModal = ({
                   cart_total: effectiveTotal
                 });
               }}
-              className={`w-full min-h-[48px] inline-flex items-center justify-center gap-2 font-sans font-black px-4 py-2.5 rounded-xl text-xs sm:text-sm uppercase tracking-wider border-2 border-black transition-all active:scale-95 ${
+              className={`w-full min-h-[46px] inline-flex items-center justify-center gap-2 font-sans font-bold px-4 py-2.5 rounded-[4px] text-[13px] uppercase tracking-wider border transition-colors ${
                 hasOrderItems && step === 'form'
-                  ? 'bg-white hover:bg-mo-yellow text-black'
-                  : 'bg-mo-orange hover:bg-mo-yellow text-black shadow-[3px_3px_0px_#000]'
+                  ? 'bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border-[#171411]/15'
+                  : 'bg-[#C4490B] hover:bg-[#A83D08] text-white border-transparent'
               }`}
             >
-              <Phone className="w-4 h-4 text-black shrink-0" aria-hidden="true" />
+              <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>
-                {hasOrderItems && step === 'form' ? `${flowT.orCallPrefix} ` : `${t.menu?.callBranchBtn || 'Appeler'} `}
+                {hasOrderItems && step === 'form'
+                  ? `${flowT.orCallPrefix} `
+                  : `${t.menu?.callBranchBtn || 'Appeler'} `}
                 {activeBranch.city} — <bdi dir="ltr">{activeBranch.phone}</bdi>
               </span>
             </a>
 
-            {/* Secondary Copy & Maps Row */}
             <div className="grid grid-cols-2 gap-2 mt-2">
               <button
                 type="button"
                 data-modal-copy-branch={activeBranch.id}
                 onClick={() => handleCopyBranchPhone(activeBranch.id, activeBranch.phone)}
-                className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 border-2 border-black rounded-xl font-mono text-xs font-black uppercase transition-colors cursor-pointer active:scale-95 ${
+                className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 border rounded-[4px] font-sans text-[13px] font-semibold uppercase transition-colors cursor-pointer ${
                   copiedBranchId === activeBranch.id
-                    ? 'bg-emerald-300 text-black'
-                    : 'bg-white hover:bg-mo-yellow text-black'
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                    : 'bg-[#FBFAF7] hover:bg-[#F1EEE7] border-[#171411]/12 text-[#171411]'
                 }`}
               >
                 {copiedBranchId === activeBranch.id ? (
-                  <Check className="w-4 h-4 text-black shrink-0" aria-hidden="true" />
+                  <Check className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
                 ) : (
-                  <Copy className="w-4 h-4 text-black shrink-0" aria-hidden="true" />
+                  <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
                 )}
                 <span className="truncate">
                   {copiedBranchId === activeBranch.id
-                    ? (t.locations?.copiedPhone || 'Copié !')
-                    : (t.locations?.copyPhone || 'Copier le numéro')}
+                    ? t.locations?.copiedPhone || 'Copié !'
+                    : t.locations?.copyPhone || 'Copier le numéro'}
                 </span>
               </button>
 
@@ -1218,10 +1247,10 @@ export const OrderModal = ({
                   onSelectBranch?.(activeBranch.id);
                   trackEvent('branch_directions', { branch: activeBranch.id, source: 'modal' });
                 }}
-                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white hover:bg-mo-yellow text-black border-2 border-black rounded-xl font-mono text-xs font-black uppercase transition-colors"
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/12 rounded-[4px] font-sans text-[13px] font-semibold uppercase transition-colors"
               >
                 <span>{t.menu?.directions || 'Itinéraire'}</span>
-                <ArrowUpRight className="w-4 h-4 text-black shrink-0" aria-hidden="true" />
+                <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </a>
             </div>
           </div>

@@ -2,58 +2,59 @@ import React from 'react';
 import { PhoneCall, ShoppingBag, ArrowRight, ArrowLeft } from 'lucide-react';
 import { useCart } from './CartContext.jsx';
 
-export const FloatingOrderTray = ({ t, isRtl }) => {
+export const FloatingOrderTray = ({ t, isRtl, lang = 'fr' }) => {
   const { totalItems, totalPrice, openCart } = useCart();
 
   if (totalItems === 0) return null;
 
   const labels = t.menu || {};
+  const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
+  const numLocale = lang === 'fr' ? 'fr-FR' : 'en-US';
+  const itemUnit =
+    lang === 'ar'
+      ? labels.items || 'عناصر'
+      : lang === 'en'
+      ? totalItems === 1
+        ? 'item'
+        : 'items'
+      : totalItems === 1
+      ? 'article'
+      : 'articles';
 
   return (
     <aside
-      className="mo-tray-up hidden md:flex fixed bottom-8 left-0 right-0 z-[100] px-4 pointer-events-none justify-center"
+      className="mo-tray-up hidden md:flex fixed bottom-6 inset-x-0 z-[100] px-4 pointer-events-none justify-center"
       dir={isRtl ? 'rtl' : 'ltr'}
       aria-label={labels.orderTray || 'Order Tray'}
     >
       <button
         type="button"
         onClick={openCart}
-        className="pointer-events-auto group max-w-lg w-full bg-white border-3 border-black shadow-[6px_6px_0px_#000] rounded-2xl p-3 flex items-center justify-between gap-4 transition-all duration-200 hover:translate-x-[-2px] hover:translate-y-[-2px] hover:shadow-[8px_8px_0px_#000] cursor-pointer overflow-hidden box-border"
+        className="pointer-events-auto group max-w-md w-full bg-[#15110D] text-[#FBFAF7] border border-white/15 shadow-[0_18px_48px_rgba(23,20,17,0.30)] rounded-xl p-2.5 ps-3.5 flex items-center justify-between gap-4 transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer"
       >
-        {/* Items badge & summary */}
         <div className="flex items-center gap-3 min-w-0 shrink">
-          <div className="relative w-11 h-11 rounded-xl bg-mo-yellow border-2 border-black flex items-center justify-center text-black shrink-0 shadow-[2px_2px_0px_#000]">
-            <ShoppingBag className="w-5 h-5 text-black" aria-hidden="true" />
-            <span className="absolute -top-2 -end-2 bg-mo-orange text-black font-mono font-black text-xs w-5 h-5 rounded-full flex items-center justify-center border-2 border-black">
+          <div className="relative w-10 h-10 rounded-lg bg-[#C4490B] text-white flex items-center justify-center shrink-0">
+            <ShoppingBag className="w-5 h-5" aria-hidden="true" />
+            <span className="absolute -top-1.5 -end-1.5 bg-[#F4BC2E] text-[#171411] font-mono font-black text-xs w-5 h-5 rounded-full flex items-center justify-center">
               {totalItems}
             </span>
           </div>
 
           <div className="text-start min-w-0">
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <span className="text-xs font-mono uppercase tracking-wider text-black/60 font-bold">
-                {labels.orderTray || 'Tray'}
-              </span>
-              <span className="text-[11px] font-mono font-black text-black bg-mo-yellow px-2 py-1 rounded border border-black">
-                {totalItems} {labels.items || 'items'}
-              </span>
-            </div>
-            <div className="text-lg font-mono font-black text-black tracking-tight whitespace-nowrap leading-tight mt-0.5" dir="ltr">
-              {totalPrice.toLocaleString()} DA
-            </div>
+            <span className="block text-xs uppercase tracking-wider text-white/80 font-semibold">
+              {labels.orderTray || 'Panier'} · {totalItems} {itemUnit}
+            </span>
+            <span className="block text-base font-mono font-bold text-white tabular-nums" dir="ltr">
+              {totalPrice.toLocaleString(numLocale)} DA
+            </span>
           </div>
         </div>
 
-        {/* Action button */}
-        <div className="inline-flex items-center gap-2 bg-mo-orange text-black font-sans font-black text-xs sm:text-sm uppercase tracking-wider px-4 py-2.5 rounded-xl border-2 border-black shadow-[2px_2px_0px_#000] group-hover:bg-mo-yellow transition-colors shrink-0 whitespace-nowrap">
-          <PhoneCall className="w-4 h-4 shrink-0 text-black" aria-hidden="true" />
-          <span>{labels.callToOrder || 'Call to Order'}</span>
-          {isRtl ? (
-            <ArrowLeft className="w-4 h-4 shrink-0 text-black" aria-hidden="true" />
-          ) : (
-            <ArrowRight className="w-4 h-4 shrink-0 text-black" aria-hidden="true" />
-          )}
-        </div>
+        <span className="inline-flex items-center gap-2 min-h-[44px] bg-[#C4490B] group-hover:bg-[#A83D08] text-white font-sans font-bold text-[13px] uppercase tracking-[0.08em] px-4 py-2.5 rounded-[4px] transition-colors shrink-0 whitespace-nowrap">
+          <PhoneCall className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>{labels.callToOrder || 'Commander'}</span>
+          <ArrowIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        </span>
       </button>
     </aside>
   );

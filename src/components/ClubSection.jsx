@@ -9,19 +9,25 @@ import {
   Check,
   X,
   ArrowUpRight,
+  ArrowRight,
+  ArrowLeft,
   Clock,
   Sparkles,
   UserPlus,
-  Search
+  Search,
+  Plus,
+  Minus
 } from 'lucide-react';
 import { LangContext } from './App.jsx';
 import { locales } from './locales.js';
 import branchesInfo from '../data/branches_info.json';
 import { trackEvent } from '../utils/analytics.js';
+import { LOYALTY_CONFIG } from '../lib/loyaltyConfig';
 
 const STORAGE_CLUB_CODE = 'mopizza_club_code';
-const CLASSIC_GOAL = 2000;
-const VIP_GOAL = 3500;
+const CLASSIC_GOAL = LOYALTY_CONFIG.classicRewardPts;
+const VIP_GOAL = LOYALTY_CONFIG.vipRewardPts;
+const WELCOME_BONUS = LOYALTY_CONFIG.welcomeBonusPts;
 
 export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
   const lang = useContext(LangContext);
@@ -29,7 +35,10 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
   const clubT = t.club;
   const locationT = t.locations || {};
   const isRtl = lang === 'ar';
+  const numLocale = lang === 'fr' ? 'fr-FR' : 'en-US';
+  const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [mode, setMode] = useState('join');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -45,6 +54,7 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isAppleModalOpen, setIsAppleModalOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [alreadyEnrolledNotice, setAlreadyEnrolledNotice] = useState(false);
   const [schemaPending, setSchemaPending] = useState(false);
 
   useEffect(() => {
@@ -99,9 +109,27 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
     } catch {
       // Ignore storage read error
     }
+
+    const onClubUpdated = (e) => {
+      const nextCode = e?.detail?.code;
+      if (nextCode) {
+        fetchMemberByQuery(nextCode, true);
+      }
+    };
+    const onStorage = (e) => {
+      if (e.key === STORAGE_CLUB_CODE && e.newValue) {
+        fetchMemberByQuery(e.newValue, true);
+      }
+    };
+
+    window.addEventListener('mo-club-updated', onClubUpdated);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('mo-club-updated', onClubUpdated);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
 
-  // Lazily render scannable QR code data URI only when member exists
   useEffect(() => {
     let cancelled = false;
     if (!member?.member_code) {
@@ -115,8 +143,8 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
           width: 240,
           margin: 1,
           color: {
-            dark: '#111111',
-            light: '#FFFDF5'
+            dark: '#171411',
+            light: '#FFFFFF'
           }
         })
       )
@@ -143,6 +171,7 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
     e.preventDefault();
     if (isLoading) return;
     setErrorMsg('');
+    setAlreadyEnrolledNotice(false);
     setIsLoading(true);
 
     try {
@@ -157,9 +186,8 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
       });
       const data = await res.json();
       if (!res.ok) {
-        if (data.code === 'SCHEMA_NOT_READY') {
-          setSchemaPending(true);
-        }
+        if (data.code === 'SCHEMA_NOT_READY') setSchemaPending(true);
+        if (data.code === 'ALREADY_ENROLLED') setAlreadyEnrolledNotice(true);
         setErrorMsg(data.error || 'Inscription impossible.');
         return;
       }
@@ -193,6 +221,7 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
     setGoogleWalletUrl(null);
     setQrDataUrl('');
     setIsHistoryOpen(false);
+    setIsFormOpen(true);
     setErrorMsg('');
     try {
       localStorage.removeItem(STORAGE_CLUB_CODE);
@@ -207,228 +236,290 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
     return sub ? `${city} (${sub})` : city;
   };
 
-  const displayMemberName = member?.full_name || fullName.trim() || 'VOTRE NOM ICI';
-  const displayMemberCode = member?.member_code || 'MO-XXXXXX';
-  const displayPoints = member ? member.points_balance : 150;
+  const displayMemberName = member?.full_name || fullName.trim() || 'Amine Benali';
+  const displayMemberCode = member?.member_code || 'MO-20260001';
+  const displayPoints = member ? member.points_balance : WELCOME_BONUS;
   const progressClassicPct = Math.min(100, Math.round((displayPoints / CLASSIC_GOAL) * 100));
   const progressVipPct = Math.min(100, Math.round((displayPoints / VIP_GOAL) * 100));
   const classicRemaining = Math.max(0, CLASSIC_GOAL - displayPoints);
+  const vipRemaining = Math.max(0, VIP_GOAL - displayPoints);
+
+  const openAuthPanel = (targetMode) => {
+    setMode(targetMode);
+    setErrorMsg('');
+    setAlreadyEnrolledNotice(false);
+    setIsFormOpen(true);
+  };
 
   return (
     <section
       id="club"
       data-club-section="true"
-      className="scroll-mt-[76px] sm:scroll-mt-[84px] py-20 md:py-28 px-4 sm:px-6 md:px-12 bg-[#111111] text-[#FFFDF5] border-b-3 border-black relative overflow-hidden"
+      className="scroll-mt-[76px] py-16 md:py-24 px-4 sm:px-6 lg:px-8 mo-check-orange text-white relative overflow-hidden"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      <div className="max-w-7xl mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-        {/* Left Column: Offer & Enrollment Form */}
+      <div className="max-w-7xl mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+        {/* Left Column: Editorial Pitch OR Inline Join/Lookup Panel */}
         <div className="lg:col-span-6">
-          <h2 className="text-6xl sm:text-7xl lg:text-[5.5rem] font-display uppercase tracking-tight leading-[0.9] text-[#FFFDF5] mb-3">
-            {clubT.title}
-          </h2>
-          <p className="text-sm sm:text-base font-medium text-[#FFFDF5]/85 max-w-xl leading-relaxed">
-            {clubT.subtitle}
-          </p>
-
-          {/* Compact Flat Perks Strip */}
-          <div className="my-6 py-4 border-y border-white/20 grid grid-cols-3 gap-3 sm:gap-5">
-            {clubT.perks.map((perk, idx) => (
-              <div
-                key={perk.value}
-                className={idx > 0 ? 'border-s border-white/20 ps-3 sm:ps-5' : ''}
+          {!member && !isFormOpen ? (
+            <div data-club-editorial-pitch="true" className="space-y-6">
+              <h2
+                className={`text-4xl sm:text-5xl lg:text-[3.5rem] font-black uppercase text-white whitespace-pre-line ${
+                  isRtl ? 'leading-[1.16] tracking-normal' : 'leading-[0.94] tracking-[-0.03em]'
+                }`}
+                style={{ fontFamily: 'var(--font-display)' }}
               >
-                <div className="font-display text-xl sm:text-2xl uppercase text-mo-yellow leading-none" dir="ltr">
-                  {perk.value}
-                </div>
-                <div className="text-xs text-[#FFFDF5]/80 font-medium mt-1 leading-snug">
-                  {perk.label}
-                </div>
-              </div>
-            ))}
-          </div>
+                {clubT.editorialHeadline || 'PLUS VOUS COMMANDEZ,\nPLUS VOUS GAGNEZ'}
+              </h2>
 
-          {schemaPending && (
-            <div
-              role="status"
-              className="mb-5 rounded-2xl border-2 border-mo-yellow bg-mo-yellow/15 px-4 py-3 text-xs font-mono text-mo-yellow"
-            >
-              <strong className="block uppercase font-black mb-1">{clubT.schemaNoticeTitle}</strong>
-              <span>{clubT.schemaNoticeDesc}</span>
+              <p className="text-base sm:text-[17px] text-white max-w-lg leading-relaxed">
+                {clubT.subtitle}
+              </p>
+
+              <ul className="space-y-3">
+                {(clubT.bullets || []).map((bullet) => (
+                  <li key={bullet} className="flex items-start gap-3 text-base sm:text-[17px] text-white">
+                    <span className="w-5 h-5 mt-1 rounded-full bg-[#15110D]/25 text-white flex items-center justify-center shrink-0">
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="leading-snug font-medium">{bullet}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="pt-2 flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  data-club-open-join="true"
+                  onClick={() => openAuthPanel('join')}
+                  className="min-h-[48px] px-7 py-3.5 rounded-[4px] bg-white hover:bg-[#FBFAF7] text-[#171411] font-sans font-bold text-sm uppercase tracking-[0.08em] inline-flex items-center gap-2 transition-all hover:-translate-y-0.5 cursor-pointer shadow-[0_14px_32px_rgba(40,12,2,0.28)]"
+                >
+                  <span>{clubT.openJoinBtn || "S'inscrire gratuitement"}</span>
+                  <ArrowIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  data-club-open-lookup="true"
+                  onClick={() => openAuthPanel('lookup')}
+                  className="min-h-[44px] px-2 text-sm font-bold uppercase tracking-[0.08em] text-white hover:text-[#FBFAF7] underline underline-offset-4 transition-colors cursor-pointer"
+                >
+                  {clubT.openLookupBtn || clubT.tabLookup}
+                </button>
+              </div>
             </div>
-          )}
-
-          {/* Mode Toggle & Form Box (hidden only if member active, or quick switch) */}
-          {!member ? (
-            <div className="bg-[#FFFDF5] text-[#111111] border-3 border-black rounded-3xl p-5 sm:p-6 shadow-[6px_6px_0px_#ED732D]">
-              <div className="grid grid-cols-2 gap-2 p-1 bg-[#FFF8E7] border-2 border-black rounded-2xl mb-5">
+          ) : !member ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <h2
+                  className="text-3xl sm:text-4xl font-black uppercase tracking-[-0.03em] text-white"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  {clubT.title}
+                </h2>
                 <button
                   type="button"
-                  onClick={() => {
-                    setMode('join');
-                    setErrorMsg('');
-                  }}
-                  className={`min-h-[44px] px-3 py-2 rounded-xl font-sans font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    mode === 'join'
-                      ? 'bg-mo-orange text-black border-2 border-black'
-                      : 'text-[#111111]/75 hover:text-black border-2 border-transparent'
-                  }`}
+                  onClick={() => setIsFormOpen(false)}
+                  className="min-h-[44px] px-3 text-[13px] font-bold uppercase tracking-wider text-white hover:text-[#171411] underline underline-offset-4 cursor-pointer"
                 >
-                  <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{clubT.tabJoin}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('lookup');
-                    setErrorMsg('');
-                  }}
-                  className={`min-h-[44px] px-3 py-2 rounded-xl font-sans font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    mode === 'lookup'
-                      ? 'bg-mo-orange text-black border-2 border-black'
-                      : 'text-[#111111]/75 hover:text-black border-2 border-transparent'
-                  }`}
-                >
-                  <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{clubT.tabLookup}</span>
+                  {clubT.backToOverview || 'Retour'}
                 </button>
               </div>
 
-              {mode === 'join' ? (
-                <form onSubmit={handleEnroll} className="space-y-4">
-                  <div>
-                    <label
-                      htmlFor="club-fullname"
-                      className="block text-xs font-mono font-black uppercase tracking-wider text-[#111111] mb-1.5"
-                    >
-                      {clubT.fullNameLabel}
-                    </label>
-                    <input
-                      id="club-fullname"
-                      type="text"
-                      required
-                      minLength={2}
-                      maxLength={60}
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder={clubT.fullNamePlaceholder}
-                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white text-[#111111] placeholder:text-[#555555] border-2 border-black font-sans text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-mo-orange"
-                    />
-                  </div>
+              {schemaPending && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-white/30 bg-[#15110D]/80 px-4 py-3 text-[13px] font-mono text-[#F4BC2E]"
+                >
+                  <strong className="block uppercase font-bold mb-1">{clubT.schemaNoticeTitle}</strong>
+                  <span>{clubT.schemaNoticeDesc}</span>
+                </div>
+              )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="bg-white text-[#171411] rounded-2xl border border-[#171411]/12 p-5 sm:p-6 shadow-[0_24px_60px_rgba(80,25,5,0.28)]">
+                <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#F1EEE7] rounded-lg mb-5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('join');
+                      setErrorMsg('');
+                      setAlreadyEnrolledNotice(false);
+                    }}
+                    className={`min-h-[44px] px-3 py-2 rounded-[4px] font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      mode === 'join'
+                        ? 'bg-[#171411] text-white'
+                        : 'text-[#3C372F] hover:text-[#171411]'
+                    }`}
+                  >
+                    <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{clubT.tabJoin}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('lookup');
+                      setErrorMsg('');
+                      setAlreadyEnrolledNotice(false);
+                    }}
+                    className={`min-h-[44px] px-3 py-2 rounded-[4px] font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      mode === 'lookup'
+                        ? 'bg-[#171411] text-white'
+                        : 'text-[#3C372F] hover:text-[#171411]'
+                    }`}
+                  >
+                    <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{clubT.tabLookup}</span>
+                  </button>
+                </div>
+
+                {mode === 'join' ? (
+                  <form onSubmit={handleEnroll} className="space-y-4">
                     <div>
                       <label
-                        htmlFor="club-phone"
-                        className="block text-xs font-mono font-black uppercase tracking-wider text-[#111111] mb-1.5"
+                        htmlFor="club-fullname"
+                        className="block text-[13px] font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
                       >
-                        {clubT.phoneLabel}
+                        {clubT.fullNameLabel}
                       </label>
                       <input
-                        id="club-phone"
-                        type="tel"
+                        id="club-fullname"
+                        type="text"
                         required
-                        dir="ltr"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder={clubT.phonePlaceholder}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white text-[#111111] placeholder:text-[#555555] border-2 border-black font-mono text-sm font-bold focus:outline-hidden focus:ring-2 focus:ring-mo-orange"
+                        minLength={2}
+                        maxLength={60}
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder={clubT.fullNamePlaceholder}
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-sans text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
                       />
                     </div>
 
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label
+                          htmlFor="club-phone"
+                          className="block text-[13px] font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
+                        >
+                          {clubT.phoneLabel}
+                        </label>
+                        <input
+                          id="club-phone"
+                          type="tel"
+                          required
+                          dir="ltr"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder={clubT.phonePlaceholder}
+                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-mono text-base font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="club-branch"
+                          className="block text-[13px] font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
+                        >
+                          {clubT.branchLabel}
+                        </label>
+                        <select
+                          id="club-branch"
+                          value={branchId}
+                          onChange={(e) => setBranchId(e.target.value)}
+                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] border border-[#171411]/16 font-sans text-base font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#ED732D] cursor-pointer"
+                        >
+                          {branchesInfo.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {getBranchLabel(b.id)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {errorMsg && (
+                      <div
+                        role="alert"
+                        className="rounded-lg bg-rose-50 border border-rose-300 px-3.5 py-2.5 text-sm font-semibold text-rose-900 space-y-2"
+                      >
+                        <p>{errorMsg}</p>
+                        {alreadyEnrolledNotice && (
+                          <button
+                            type="button"
+                            onClick={() => openAuthPanel('lookup')}
+                            className="min-h-[44px] px-3 py-1.5 rounded-[4px] bg-[#171411] text-white font-sans text-[13px] font-bold uppercase cursor-pointer"
+                          >
+                            {clubT.tabLookup}
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      data-club-submit="true"
+                      className="w-full min-h-[48px] px-5 py-3 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-60 text-white font-sans font-bold text-sm uppercase tracking-[0.08em] transition-colors cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      <Gift className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{isLoading ? clubT.submitting : clubT.submitJoin}</span>
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleLookup} className="space-y-4">
                     <div>
                       <label
-                        htmlFor="club-branch"
-                        className="block text-xs font-mono font-black uppercase tracking-wider text-[#111111] mb-1.5"
+                        htmlFor="club-lookup"
+                        className="block text-[13px] font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
                       >
-                        {clubT.branchLabel}
+                        {clubT.tabLookup}
                       </label>
-                      <select
-                        id="club-branch"
-                        value={branchId}
-                        onChange={(e) => setBranchId(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white text-[#111111] border-2 border-black font-sans text-sm font-bold focus:outline-hidden focus:ring-2 focus:ring-mo-orange cursor-pointer"
+                      <input
+                        id="club-lookup"
+                        type="text"
+                        required
+                        dir="ltr"
+                        value={lookupQuery}
+                        onChange={(e) => setLookupQuery(e.target.value)}
+                        placeholder={clubT.lookupPlaceholder}
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-mono text-base font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
+                      />
+                    </div>
+
+                    {errorMsg && (
+                      <div
+                        role="alert"
+                        className="rounded-lg bg-rose-50 border border-rose-300 px-3.5 py-2.5 text-sm font-semibold text-rose-900"
                       >
-                        {branchesInfo.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {getBranchLabel(b.id)}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                        {errorMsg}
+                      </div>
+                    )}
 
-                  {errorMsg && (
-                    <div
-                      role="alert"
-                      className="rounded-xl bg-rose-100 border-2 border-black px-3.5 py-2.5 text-xs font-bold text-black"
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="w-full min-h-[48px] px-5 py-3 rounded-[4px] bg-[#171411] hover:bg-[#C4490B] disabled:opacity-60 text-white font-sans font-bold text-sm uppercase tracking-[0.08em] transition-colors cursor-pointer flex items-center justify-center gap-2"
                     >
-                      {errorMsg}
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    data-club-submit="true"
-                    className="w-full min-h-[52px] px-5 py-3 rounded-2xl bg-mo-orange hover:bg-mo-yellow disabled:opacity-60 text-black font-sans font-black text-sm uppercase tracking-wider border-2 border-black shadow-[4px_4px_0px_#000] transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-2"
-                  >
-                    <Gift className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{isLoading ? clubT.submitting : clubT.submitJoin}</span>
-                  </button>
-                </form>
-              ) : (
-                <form onSubmit={handleLookup} className="space-y-4">
-                  <div>
-                    <label
-                      htmlFor="club-lookup"
-                      className="block text-xs font-mono font-black uppercase tracking-wider text-[#111111] mb-1.5"
-                    >
-                      {clubT.tabLookup}
-                    </label>
-                    <input
-                      id="club-lookup"
-                      type="text"
-                      required
-                      dir="ltr"
-                      value={lookupQuery}
-                      onChange={(e) => setLookupQuery(e.target.value)}
-                      placeholder={clubT.lookupPlaceholder}
-                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white text-[#111111] placeholder:text-[#555555] border-2 border-black font-mono text-sm font-bold focus:outline-hidden focus:ring-2 focus:ring-mo-orange"
-                    />
-                  </div>
-
-                  {errorMsg && (
-                    <div
-                      role="alert"
-                      className="rounded-xl bg-rose-100 border-2 border-black px-3.5 py-2.5 text-xs font-bold text-black"
-                    >
-                      {errorMsg}
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="w-full min-h-[52px] px-5 py-3 rounded-2xl bg-mo-yellow hover:bg-mo-orange disabled:opacity-60 text-black font-sans font-black text-sm uppercase tracking-wider border-2 border-black shadow-[4px_4px_0px_#000] transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-2"
-                  >
-                    <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{isLoading ? clubT.submitting : clubT.submitLookup}</span>
-                  </button>
-                </form>
-              )}
+                      <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{isLoading ? clubT.submitting : clubT.submitLookup}</span>
+                    </button>
+                  </form>
+                )}
+              </div>
             </div>
           ) : (
-            /* Active Member Summary & Wallet Controls */
-            <div className="bg-[#FFFDF5] text-[#111111] border-3 border-black rounded-3xl p-5 sm:p-6 shadow-[6px_6px_0px_#ED732D] space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b-2 border-black/10">
+            /* Active Member Management Card */
+            <div className="bg-white text-[#171411] rounded-2xl border border-[#171411]/12 p-5 sm:p-6 shadow-[0_24px_60px_rgba(80,25,5,0.28)] space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#171411]/10">
                 <div>
-                  <span className="font-mono text-xs font-bold uppercase text-[#333333] block">
+                  <span className="font-mono text-[13px] font-semibold uppercase text-[#625B51] block">
                     {clubT.memberIdLabel}: <strong dir="ltr">{member.member_code}</strong>
                   </span>
-                  <h3 className="font-display text-3xl uppercase text-black leading-tight mt-0.5">
+                  <h2
+                    className="text-2xl sm:text-3xl font-black uppercase text-[#171411] leading-tight mt-0.5"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
                     {member.full_name}
-                  </h3>
+                  </h2>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -436,7 +527,7 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                     type="button"
                     onClick={() => fetchMemberByQuery(member.member_code, true)}
                     disabled={isRefreshing}
-                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-mo-yellow text-black border-2 border-black font-mono text-xs font-black uppercase flex items-center gap-1.5 cursor-pointer transition-colors"
+                    className="min-h-[44px] px-3 py-2 rounded-[4px] bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-[13px] font-bold uppercase flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <RefreshCw
                       className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
@@ -448,14 +539,13 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                   <button
                     type="button"
                     onClick={handleSwitchMember}
-                    className="min-h-[44px] px-3 py-2 rounded-xl bg-[#FFF8E7] hover:bg-black hover:text-white text-black border-2 border-black font-mono text-xs font-black uppercase cursor-pointer transition-colors"
+                    className="min-h-[44px] px-3 py-2 rounded-[4px] bg-[#F1EEE7] hover:bg-[#171411] hover:text-white text-[#171411] font-sans text-[13px] font-bold uppercase cursor-pointer transition-colors"
                   >
                     {clubT.switchAccount}
                   </button>
                 </div>
               </div>
 
-              {/* Wallet Buttons: Real Google Wallet + Apple Wallet Showcase */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {googleWalletUrl ? (
                   <a
@@ -464,14 +554,14 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                     rel="noopener noreferrer"
                     data-google-wallet-link="true"
                     onClick={() => trackEvent('club_google_wallet_click', { code: member.member_code })}
-                    className="min-h-[48px] px-4 py-2.5 rounded-2xl bg-[#111111] hover:bg-mo-orange text-[#FFFDF5] hover:text-black border-2 border-black shadow-[3px_3px_0px_#000] font-sans font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
+                    className="min-h-[48px] px-4 py-2.5 rounded-[4px] bg-[#171411] hover:bg-[#C4490B] text-white font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
                   >
                     <Wallet className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>{clubT.googleWalletBtn}</span>
                     <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   </a>
                 ) : (
-                  <span className="min-h-[48px] px-4 py-2.5 rounded-2xl bg-[#FFF8E7] text-[#333333] border-2 border-black/30 font-mono text-xs font-bold flex items-center justify-center">
+                  <span className="min-h-[48px] px-4 py-2.5 rounded-[4px] bg-[#F1EEE7] text-[#3C372F] font-mono text-[13px] font-semibold flex items-center justify-center">
                     {clubT.googleWalletLoading}
                   </span>
                 )}
@@ -483,46 +573,49 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                     setIsAppleModalOpen(true);
                     trackEvent('club_apple_preview_click', { code: member.member_code });
                   }}
-                  className="min-h-[48px] px-4 py-2.5 rounded-2xl bg-white hover:bg-mo-yellow text-black border-2 border-black shadow-[3px_3px_0px_#000] font-sans font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="min-h-[48px] px-4 py-2.5 rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/16 font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{clubT.appleWalletBtn}</span>
                 </button>
               </div>
 
-              {/* Recent Transactions List */}
               <div className="pt-1">
                 <button
                   type="button"
                   onClick={() => setIsHistoryOpen((v) => !v)}
-                  className="min-h-[44px] w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#FFF8E7] border-2 border-black/20 hover:border-black font-mono text-xs font-black uppercase text-black cursor-pointer transition-colors"
+                  className="min-h-[44px] w-full flex items-center justify-between px-3.5 py-2 rounded-lg bg-[#FBFAF7] border border-[#171411]/12 hover:border-[#171411]/25 font-sans text-[13px] font-bold uppercase text-[#171411] cursor-pointer transition-colors"
                 >
                   <span className="inline-flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-mo-orange" aria-hidden="true" />
+                    <Clock className="w-3.5 h-3.5 text-[#B8440A]" aria-hidden="true" />
                     {clubT.recentActivity} ({transactions.length})
                   </span>
-                  <span>{isHistoryOpen ? '−' : '+'}</span>
+                  {isHistoryOpen ? (
+                    <Minus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
                 </button>
 
                 {isHistoryOpen && (
-                  <div className="mt-2 rounded-2xl border-2 border-black bg-white divide-y divide-black/10 max-h-48 overflow-y-auto px-3">
+                  <div className="mt-2 rounded-xl border border-[#171411]/12 bg-white divide-y divide-[#171411]/8 max-h-48 overflow-y-auto px-3.5">
                     {transactions.length === 0 ? (
-                      <p className="py-3 text-xs text-[#333333]">{clubT.noActivity}</p>
+                      <p className="py-3 text-sm text-[#3C372F]">{clubT.noActivity}</p>
                     ) : (
                       transactions.map((tx) => (
                         <div key={tx.id} className="py-2.5 flex items-center justify-between gap-3">
                           <div className="min-w-0">
-                            <span className="font-sans text-xs font-bold text-black block truncate">
+                            <span className="font-sans text-sm font-semibold text-[#171411] block truncate">
                               {tx.note || clubT.txTypes?.[tx.tx_type] || tx.tx_type}
                             </span>
-                            <span className="font-mono text-[11px] text-[#444444]">
+                            <span className="font-mono text-xs text-[#625B51]">
                               {getBranchLabel(tx.branch_id)}
                             </span>
                           </div>
                           <span
                             dir="ltr"
-                            className={`font-mono text-xs font-black shrink-0 ${
-                              tx.points_delta >= 0 ? 'text-emerald-700' : 'text-mo-orange'
+                            className={`font-mono text-sm font-bold shrink-0 ${
+                              tx.points_delta >= 0 ? 'text-emerald-700' : 'text-[#B8440A]'
                             }`}
                           >
                             {tx.points_delta >= 0 ? `+${tx.points_delta}` : tx.points_delta} pts
@@ -537,76 +630,104 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
           )}
         </div>
 
-        {/* Right Column: Tactile Digital Membership Card */}
-        <div className="lg:col-span-6 flex flex-col items-center">
-          <div className="w-full max-w-md rounded-3xl bg-[#1A1815] text-[#FFFDF5] border-3 border-mo-yellow shadow-[8px_8px_0px_#ED732D] overflow-hidden">
+        {/* Right Column: Smashy-Inspired Layered Card Mockup / Live Pass */}
+        <div className="lg:col-span-6 flex items-center justify-center relative pt-8 pb-4">
+          {/* Decorative Tilted Charcoal Card Peeking Cleanly Above-Start */}
+          {!member && (
+            <div
+              aria-hidden="true"
+              className="hidden sm:flex items-start justify-between w-[248px] h-[128px] rounded-2xl bg-[#15110D] text-white px-5 py-4 -rotate-4 absolute top-0 start-4 lg:start-6 shadow-[0_24px_50px_rgba(40,12,2,0.40)]"
+            >
+              <span className="text-xs font-extrabold tracking-wider uppercase text-[#F4BC2E]">
+                MO CLUB
+              </span>
+              <span className="font-mono text-xs font-bold text-white" dir="ltr">
+                +{WELCOME_BONUS} PTS
+              </span>
+            </div>
+          )}
+
+          {/* Primary Clean White Digital Wallet Pass Card */}
+          <div className="relative z-10 w-full max-w-md rounded-2xl bg-white text-[#171411] border border-white/20 shadow-[0_28px_64px_rgba(65,18,4,0.36)] overflow-hidden">
             {/* Pass Top Strip */}
-            <div className="bg-mo-orange text-black px-5 py-3.5 border-b-3 border-black flex items-center justify-between gap-3">
+            <div className="px-5 py-4 border-b border-[#171411]/10 flex items-center justify-between gap-3 bg-[#FBFAF7]">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-black border-2 border-black overflow-hidden shrink-0">
-                  <img src="/logo.svg" alt="MO PIZZA" width="40" height="40" className="w-full h-full object-cover" />
+                <div className="w-9 h-9 rounded-lg bg-[#ED732D] overflow-hidden shrink-0">
+                  <img
+                    src="/logo.svg"
+                    alt="MO PIZZA"
+                    width="36"
+                    height="36"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
                 <div>
-                  <span className="font-display text-2xl uppercase leading-none block">MO CLUB</span>
-                  <span className="font-mono text-[11px] font-black uppercase tracking-wider">
+                  <span
+                    className="text-lg font-black uppercase text-[#171411] leading-none block"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    MO CLUB
+                  </span>
+                  <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#625B51]">
                     {clubT.cardProgram}
                   </span>
                 </div>
               </div>
 
-              <span className="px-2.5 py-1 rounded-full bg-mo-yellow text-black border-2 border-black font-mono text-xs font-black" dir="ltr">
-                {displayPoints.toLocaleString()} PTS
+              <span
+                className="px-3 py-1 rounded-full bg-[#F1EEE7] text-[#B8440A] font-mono text-[13px] font-bold"
+                dir="ltr"
+              >
+                {displayPoints.toLocaleString(numLocale)} PTS
               </span>
             </div>
 
-            {/* Pass Center: Member Info + QR Code */}
+            {/* Pass Body */}
             <div className="p-5 sm:p-6 space-y-5">
               <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0 flex-1 space-y-3">
+                <div className="min-w-0 flex-1 space-y-2.5">
                   <div>
-                    <span className="block font-mono text-[11px] uppercase text-mo-yellow font-bold">
+                    <span className="block font-mono text-xs uppercase tracking-wider text-[#625B51] font-semibold">
                       {member ? clubT.pointsUnit : clubT.previewBadge}
                     </span>
-                    <div className="font-display text-4xl sm:text-5xl text-[#FFFDF5] leading-none mt-1" dir="ltr">
-                      {displayPoints.toLocaleString()}
+                    <div
+                      className="text-4xl font-black text-[#171411] leading-none mt-1 tabular-nums"
+                      style={{ fontFamily: 'var(--font-display)' }}
+                      dir="ltr"
+                    >
+                      {displayPoints.toLocaleString(numLocale)}
                     </div>
                   </div>
 
                   <div>
-                    <span className="block font-mono text-[11px] uppercase text-[#FFFDF5]/70">
-                      {clubT.memberIdLabel}
-                    </span>
-                    <span className="font-mono text-sm font-black text-mo-yellow" dir="ltr">
-                      {displayMemberCode}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="block font-sans text-sm font-bold text-[#FFFDF5] truncate">
+                    <span className="block font-sans text-base font-bold text-[#171411] truncate">
                       {displayMemberName}
                     </span>
+                    <span className="font-mono text-sm font-semibold text-[#B8440A]" dir="ltr">
+                      {displayMemberCode}
+                    </span>
                     {member && (
-                      <span className="font-mono text-xs text-[#FFFDF5]/75">
+                      <span className="block font-mono text-xs text-[#625B51] mt-0.5">
                         {clubT.visitsLabel}: {member.visits_count}
                       </span>
                     )}
                   </div>
                 </div>
 
-                {/* Crisp White QR Holder */}
-                <div className="w-32 h-32 sm:w-36 sm:h-36 rounded-2xl bg-[#FFFDF5] border-2 border-mo-yellow p-2 flex items-center justify-center shrink-0">
+                {/* Scannable QR Box */}
+                <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-xl bg-[#FBFAF7] border border-[#171411]/12 p-2 flex items-center justify-center shrink-0">
                   {qrDataUrl ? (
                     <img
                       src={qrDataUrl}
                       alt={`QR ${member.member_code}`}
-                      width="136"
-                      height="136"
+                      width="120"
+                      height="120"
                       className="w-full h-full object-contain"
                     />
                   ) : (
-                    <div className="flex flex-col items-center justify-center text-center text-[#111111] p-1">
-                      <QrCode className="w-14 h-14 text-black" aria-hidden="true" />
-                      <span className="font-mono text-[10px] font-black uppercase mt-1 leading-tight">
+                    <div className="flex flex-col items-center justify-center text-center text-[#171411]">
+                      <QrCode className="w-12 h-12 text-[#171411]" aria-hidden="true" />
+                      <span className="font-mono text-xs font-bold uppercase mt-1 leading-tight">
                         {displayMemberCode}
                       </span>
                     </div>
@@ -615,40 +736,42 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
               </div>
 
               {/* Dual Reward Progress Bars */}
-              <div className="space-y-3 pt-4 border-t border-white/15">
+              <div className="space-y-3 pt-4 border-t border-[#171411]/10">
                 <div>
-                  <div className="flex items-center justify-between text-xs font-mono font-bold mb-1.5">
-                    <span className="text-mo-yellow inline-flex items-center gap-1.5">
-                      <Gift className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <div className="flex items-center justify-between text-sm font-semibold mb-1.5">
+                    <span className="text-[#171411] inline-flex items-center gap-1.5">
+                      <Gift className="w-3.5 h-3.5 text-[#B8440A] shrink-0" aria-hidden="true" />
                       <span>{clubT.nextRewardClassic}</span>
                     </span>
-                    <span dir="ltr" className="text-[#FFFDF5]">
+                    <span dir="ltr" className="font-mono text-[#625B51] tabular-nums">
                       {classicRemaining === 0
                         ? clubT.unlockedLabel
-                        : `${displayPoints.toLocaleString()} / 2 000`}
+                        : `${displayPoints.toLocaleString(numLocale)} / ${CLASSIC_GOAL.toLocaleString(numLocale)}`}
                     </span>
                   </div>
-                  <div className="h-3 rounded-full bg-black border border-white/25 overflow-hidden">
+                  <div className="h-2 rounded-full bg-[#F1EEE7] overflow-hidden">
                     <div
-                      className="h-full bg-mo-orange transition-all duration-300"
+                      className="h-full bg-[#C4490B] rounded-full transition-all duration-300"
                       style={{ width: `${progressClassicPct}%` }}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between text-xs font-mono font-bold mb-1.5">
-                    <span className="text-[#FFFDF5]/85 inline-flex items-center gap-1.5">
-                      <Crown className="w-3.5 h-3.5 text-mo-yellow shrink-0" aria-hidden="true" />
+                  <div className="flex items-center justify-between text-sm font-semibold mb-1.5">
+                    <span className="text-[#3C372F] inline-flex items-center gap-1.5">
+                      <Crown className="w-3.5 h-3.5 text-[#B8440A] shrink-0" aria-hidden="true" />
                       <span>{clubT.nextRewardVip}</span>
                     </span>
-                    <span dir="ltr" className="text-[#FFFDF5]/85">
-                      {`${Math.min(displayPoints, VIP_GOAL).toLocaleString()} / 3 500`}
+                    <span dir="ltr" className="font-mono text-[#625B51] tabular-nums">
+                      {vipRemaining === 0
+                        ? clubT.unlockedLabel
+                        : `${Math.min(displayPoints, VIP_GOAL).toLocaleString(numLocale)} / ${VIP_GOAL.toLocaleString(numLocale)}`}
                     </span>
                   </div>
-                  <div className="h-2.5 rounded-full bg-black border border-white/25 overflow-hidden">
+                  <div className="h-2 rounded-full bg-[#F1EEE7] overflow-hidden">
                     <div
-                      className="h-full bg-mo-yellow transition-all duration-300"
+                      className="h-full bg-[#171411] rounded-full transition-all duration-300"
                       style={{ width: `${progressVipPct}%` }}
                     />
                   </div>
@@ -656,15 +779,15 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
               </div>
 
               {!member && (
-                <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#FFFDF5]/80">
+                <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm text-[#4F483F]">
                   <span>{clubT.previewNote}</span>
                   <button
                     type="button"
                     data-apple-wallet-trigger="true"
                     onClick={() => setIsAppleModalOpen(true)}
-                    className="min-h-[44px] inline-flex items-center gap-1.5 text-mo-yellow hover:text-mo-orange font-mono font-black uppercase underline underline-offset-4 cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center gap-1.5 text-[#171411] hover:text-[#B8440A] font-sans font-bold underline underline-offset-4 cursor-pointer shrink-0 self-start sm:self-auto"
                   >
-                    <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
+                    <Smartphone className="w-4 h-4" aria-hidden="true" />
                     <span>{clubT.appleWalletBtn}</span>
                   </button>
                 </div>
@@ -674,7 +797,7 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
         </div>
       </div>
 
-      {/* Apple Wallet Interactive Showcase Modal */}
+      {/* Apple Wallet Showcase Modal */}
       {isAppleModalOpen && (
         <div
           className="fixed inset-0 z-[130] flex items-center justify-center p-4"
@@ -682,7 +805,7 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
         >
           <div
             onClick={() => setIsAppleModalOpen(false)}
-            className="mo-backdrop-in fixed inset-0 bg-black/80 backdrop-blur-sm cursor-pointer"
+            className="mo-backdrop-in fixed inset-0 bg-[#15110D]/80 backdrop-blur-sm cursor-pointer"
             aria-hidden="true"
           />
 
@@ -691,62 +814,80 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
             aria-modal="true"
             aria-labelledby="apple-wallet-title"
             data-apple-wallet-modal="true"
-            className="mo-modal-up relative z-10 w-full max-w-sm bg-[#FFFDF5] text-[#111111] border-3 border-black rounded-3xl p-5 shadow-[8px_8px_0px_#ED732D] space-y-4"
+            className="mo-modal-up relative z-10 w-full max-w-sm bg-[#FBFAF7] text-[#171411] border border-[#171411]/12 rounded-2xl p-5 shadow-[0_24px_60px_rgba(23,20,17,0.28)] space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-mo-yellow text-black border border-black font-mono text-[11px] font-black uppercase mb-1.5">
+                <h3
+                  id="apple-wallet-title"
+                  className="text-xl font-black uppercase text-[#171411] leading-tight"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  {clubT.appleModalTitle}
+                </h3>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F1EEE7] text-[#B8440A] font-mono text-xs font-bold uppercase mt-1.5">
                   <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
                   <span>{clubT.appleModalBadge}</span>
                 </span>
-                <h3 id="apple-wallet-title" className="font-display uppercase text-2xl text-black leading-tight">
-                  {clubT.appleModalTitle}
-                </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsAppleModalOpen(false)}
                 aria-label={clubT.appleModalClose}
-                className="w-11 h-11 rounded-xl bg-white hover:bg-mo-orange text-black border-2 border-black flex items-center justify-center cursor-pointer shrink-0"
+                className="w-11 h-11 rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
-            {/* Simulated iPhone Apple Wallet Pass */}
-            <div className="rounded-3xl bg-[#161513] text-[#FFFDF5] border-2 border-black overflow-hidden shadow-[4px_4px_0px_#000]">
-              <div className="px-4 py-3 bg-mo-orange text-black flex items-center justify-between border-b-2 border-black">
+            <div className="rounded-2xl bg-[#15110D] text-[#FBFAF7] overflow-hidden shadow-[0_14px_32px_rgba(23,20,17,0.25)]">
+              <div className="px-4 py-3 bg-[#C4490B] text-white flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <img
                     src="/logo.svg"
                     alt="MO PIZZA"
                     width="28"
                     height="28"
-                    className="w-7 h-7 rounded-lg border border-black bg-black object-cover"
+                    className="w-7 h-7 rounded-md bg-white/10 object-cover"
                   />
-                  <span className="font-display uppercase text-xl leading-none">MO CLUB</span>
+                  <span
+                    className="uppercase text-lg font-black leading-none"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    MO CLUB
+                  </span>
                 </div>
                 <div className="text-end leading-none">
-                  <span className="block font-mono text-[10px] font-bold uppercase">POINTS</span>
-                  <span className="font-mono text-sm font-black" dir="ltr">
-                    {displayPoints.toLocaleString()}
+                  <span className="block font-mono text-xs uppercase opacity-85">POINTS</span>
+                  <span className="font-mono text-base font-bold" dir="ltr">
+                    {displayPoints.toLocaleString(numLocale)}
                   </span>
                 </div>
               </div>
 
               <div className="p-4 space-y-4">
-                <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <span className="block font-mono text-[10px] uppercase text-mo-yellow">MEMBRE</span>
+                    <span className="block font-mono text-xs uppercase text-[#F4BC2E]">
+                      {clubT.appleMemberLabel || 'MEMBRE'}
+                    </span>
                     <span className="font-sans font-bold truncate block">{displayMemberName}</span>
                   </div>
                   <div className="text-end">
-                    <span className="block font-mono text-[10px] uppercase text-mo-yellow">PROCHAIN CADEAU</span>
-                    <span className="font-mono font-bold" dir="ltr">2 000 pts</span>
+                    <span className="block font-mono text-xs uppercase text-[#F4BC2E]">
+                      {clubT.appleNextRewardLabel || 'PROCHAIN CADEAU'}
+                    </span>
+                    <span className="font-mono font-bold" dir="ltr">
+                      {vipRemaining === 0
+                        ? clubT.unlockedLabel
+                        : classicRemaining === 0
+                        ? `${VIP_GOAL.toLocaleString(numLocale)} pts`
+                        : `${CLASSIC_GOAL.toLocaleString(numLocale)} pts`}
+                    </span>
                   </div>
                 </div>
 
-                <div className="bg-white rounded-2xl p-3 flex flex-col items-center justify-center border-2 border-black">
+                <div className="bg-white rounded-xl p-3 flex flex-col items-center justify-center">
                   {qrDataUrl ? (
                     <img
                       src={qrDataUrl}
@@ -756,21 +897,21 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                       className="w-28 h-28 object-contain"
                     />
                   ) : (
-                    <QrCode className="w-24 h-24 text-black" aria-hidden="true" />
+                    <QrCode className="w-24 h-24 text-[#171411]" aria-hidden="true" />
                   )}
-                  <span className="font-mono text-xs font-black text-black mt-1" dir="ltr">
+                  <span className="font-mono text-sm font-bold text-[#171411] mt-1" dir="ltr">
                     {displayMemberCode}
                   </span>
                 </div>
               </div>
             </div>
 
-            <p className="text-xs text-[#333333] leading-relaxed">{clubT.appleModalDesc}</p>
+            <p className="text-sm text-[#3C372F] leading-relaxed">{clubT.appleModalDesc}</p>
 
             <button
               type="button"
               onClick={() => setIsAppleModalOpen(false)}
-              className="w-full min-h-[44px] rounded-xl bg-mo-orange hover:bg-mo-yellow text-black font-sans font-black text-xs uppercase tracking-wider border-2 border-black flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full min-h-[44px] rounded-[4px] bg-[#171411] hover:bg-[#C4490B] text-white font-sans font-bold text-[13px] uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
               <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{clubT.appleModalClose}</span>

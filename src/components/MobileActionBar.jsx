@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { PhoneCall, MapPin, Utensils } from 'lucide-react';
 import { useCart } from './CartContext.jsx';
 
-export const MobileActionBar = ({ onOpenOrder, t, isRtl }) => {
+export const MobileActionBar = ({ onOpenOrder, t, isRtl, lang = 'fr' }) => {
   const { totalItems, totalPrice } = useCart();
   const [activeSection, setActiveSection] = useState(null);
+  const numLocale = lang === 'fr' ? 'fr-FR' : 'en-US';
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
-    const menuEl = document.getElementById('menu');
+    const menuEl = document.getElementById('carte') || document.getElementById('menu');
     const locationsEl = document.getElementById('locations');
     if (!menuEl && !locationsEl) return;
 
@@ -16,8 +17,8 @@ export const MobileActionBar = ({ onOpenOrder, t, isRtl }) => {
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.target.id === 'menu') visible.menu = entry.isIntersecting;
           if (entry.target.id === 'locations') visible.locations = entry.isIntersecting;
+          else visible.menu = entry.isIntersecting;
         }
         if (visible.locations) setActiveSection('locations');
         else if (visible.menu) setActiveSection('menu');
@@ -37,69 +38,53 @@ export const MobileActionBar = ({ onOpenOrder, t, isRtl }) => {
   return (
     <nav
       aria-label="Mobile quick actions"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FFFDF5]/95 backdrop-blur-md border-t-2 border-black shadow-[0_-4px_20px_rgba(0,0,0,0.08)]"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FBFAF7]/95 backdrop-blur-md border-t border-[#171411]/12 shadow-[0_-6px_24px_rgba(23,20,17,0.08)]"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
       <div className="max-w-md mx-auto px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-[1fr_2fr_1fr] items-center gap-2">
-        {/* Menu Tab */}
         <a
-          href="#menu"
+          href="#carte"
           data-mobile-nav="menu"
           data-active={isMenuActive ? 'true' : 'false'}
           onClick={(e) => {
             e.preventDefault();
             setActiveSection('menu');
-            document.getElementById('menu')?.scrollIntoView({ behavior: 'smooth' });
+            document.getElementById('carte')?.scrollIntoView({ behavior: 'smooth' });
           }}
-          className={`h-12 py-1.5 px-1.5 min-[360px]:px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors active:scale-95 ${
-            isMenuActive
-              ? 'bg-mo-yellow/35 text-black'
-              : 'text-[#111111]/75 hover:text-black hover:bg-black/5'
+          className={`h-12 py-1.5 px-2 rounded-lg flex flex-col items-center justify-center gap-0.5 transition-colors active:scale-95 ${
+            isMenuActive ? 'bg-[#F1EEE7] text-[#B8440A]' : 'text-[#3C372F] hover:bg-[#F1EEE7]/60'
           }`}
         >
-          <Utensils
-            className={`w-[18px] h-[18px] shrink-0 ${isMenuActive ? 'text-mo-orange' : 'text-[#111111]/75'}`}
-            aria-hidden="true"
-          />
-          <span
-            className={`text-[11px] font-sans uppercase tracking-wide min-[360px]:tracking-wider leading-none whitespace-nowrap ${
-              isMenuActive ? 'font-black text-black' : 'font-extrabold'
-            }`}
-          >
+          <Utensils className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+          <span className="text-xs font-sans font-bold uppercase tracking-wide leading-none whitespace-nowrap">
             {t.mobileBar?.menu || 'Menu'}
           </span>
         </a>
 
-        {/* Primary Focal Call-to-Order / Tray Hero Button */}
         <button
           type="button"
           data-mobile-order-cta="true"
           onClick={onOpenOrder}
-          className={`h-12 w-full px-2.5 min-[360px]:px-3 rounded-2xl border-2 border-black shadow-[3px_3px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0px_#000] transition-all flex items-center justify-center gap-1.5 min-[360px]:gap-2 cursor-pointer whitespace-nowrap font-sans font-black text-[11px] min-[360px]:text-xs uppercase tracking-wider text-black ${
-            totalItems > 0
-              ? 'bg-mo-yellow hover:bg-mo-orange'
-              : 'bg-mo-orange hover:bg-mo-yellow'
-          }`}
+          className="h-12 w-full px-3 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] text-white transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap font-sans font-bold text-[13px] uppercase tracking-[0.08em]"
         >
           {totalItems > 0 ? (
             <>
-              <span className="inline-flex items-center justify-center min-w-[22px] px-2 py-1 rounded-full bg-black text-mo-yellow font-mono text-[11px] font-black leading-none">
+              <span className="inline-flex items-center justify-center min-w-[22px] px-1.5 py-0.5 rounded-full bg-[#15110D] text-[#F4BC2E] font-mono text-xs font-bold leading-none">
                 {totalItems}
               </span>
-              <span className="font-mono font-black text-xs" dir="ltr">
-                {totalPrice.toLocaleString()} DA
+              <span className="font-mono font-bold text-[13px] tabular-nums" dir="ltr">
+                {totalPrice.toLocaleString(numLocale)} DA
               </span>
-              <PhoneCall className="w-4 h-4 shrink-0 text-black" aria-hidden="true" />
+              <PhoneCall className="w-4 h-4 shrink-0" aria-hidden="true" />
             </>
           ) : (
             <>
-              <PhoneCall className="w-4 h-4 shrink-0 text-black" aria-hidden="true" />
+              <PhoneCall className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t.mobileBar?.order || 'Commander'}</span>
             </>
           )}
         </button>
 
-        {/* Branches / Locations Tab */}
         <a
           href="#locations"
           data-mobile-nav="locations"
@@ -109,22 +94,13 @@ export const MobileActionBar = ({ onOpenOrder, t, isRtl }) => {
             setActiveSection('locations');
             document.getElementById('locations')?.scrollIntoView({ behavior: 'smooth' });
           }}
-          className={`h-12 py-1.5 px-1.5 min-[360px]:px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors active:scale-95 ${
-            isLocationsActive
-              ? 'bg-mo-yellow/35 text-black'
-              : 'text-[#111111]/75 hover:text-black hover:bg-black/5'
+          className={`h-12 py-1.5 px-2 rounded-lg flex flex-col items-center justify-center gap-0.5 transition-colors active:scale-95 ${
+            isLocationsActive ? 'bg-[#F1EEE7] text-[#B8440A]' : 'text-[#3C372F] hover:bg-[#F1EEE7]/60'
           }`}
         >
-          <MapPin
-            className={`w-[18px] h-[18px] shrink-0 ${isLocationsActive ? 'text-mo-orange' : 'text-[#111111]/75'}`}
-            aria-hidden="true"
-          />
-          <span
-            className={`text-[11px] font-sans uppercase tracking-wide min-[360px]:tracking-wider leading-none whitespace-nowrap ${
-              isLocationsActive ? 'font-black text-black' : 'font-extrabold'
-            }`}
-          >
-            {t.mobileBar?.locations || 'Branches'}
+          <MapPin className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+          <span className="text-xs font-sans font-bold uppercase tracking-wide leading-none whitespace-nowrap">
+            {t.mobileBar?.locations || 'Agences'}
           </span>
         </a>
       </div>

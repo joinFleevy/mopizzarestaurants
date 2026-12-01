@@ -1,10 +1,10 @@
 import type { APIRoute } from 'astro';
-import { getStaffSessionFromRequest } from '../../../../lib/staffAuth';
+import { requireActiveStaffSession } from '../../../../lib/staffAuth';
 
 export const prerender = false;
 
 export const GET: APIRoute = async ({ request }) => {
-  const session = getStaffSessionFromRequest(request);
+  const session = await requireActiveStaffSession(request);
   if (!session) {
     return new Response(JSON.stringify({ authenticated: false, user: null }), {
       status: 200,

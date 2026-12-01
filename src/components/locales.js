@@ -4,6 +4,14 @@ export const locales = {
       brand: "MO PIZZA",
       findBranch: "Find a Branch",
       club: "MO CLUB",
+      menu: "Menu",
+      signature: "Signature",
+      carte: "Full Menu",
+      branches: "Branches",
+      hoursShort: "Open · 11:30 — 01:00",
+      orderCta: "Order",
+      openMenu: "Open navigation menu",
+      closeMenu: "Close navigation menu",
       badge: "5 BRANCHES • DZ",
       subtitle: "MORAD OUDIA'S OFFICIAL SPOT"
     },
@@ -94,12 +102,77 @@ export const locales = {
       quickCallLabel: "Direct call by branch:",
       title1: "MORE THAN",
       title2: "JUST PIZZA.",
-      subtitle: "Morad Oudia's official restaurant. Serving a rich menu that blends authentic traditional dishes with the best modern street food.\n100% Fresh. 100% Flavor.",
+      line1: "WOOD-FIRED.",
+      line2: "ALGERIAN SOUL.",
+      line3: "100% BENNA.",
+      subtitle: "Morad Oudia's official restaurant. 48-hour fresh dough, house sauces, and generous melted cheese across 5 cities in Algeria.",
       cta: "Visit Us",
+      ctaOrder: "Order Now",
+      ctaCarte: "Full Menu",
       ctaMenu: "Browse Menu",
       ctaCall: "Call a Branch",
+      videoPill: "Watch oven video",
+      videoClose: "Close video",
       pauseVideo: "Pause video",
       playVideo: "Play video"
+    },
+    showcase: {
+      title: "PICK YOUR CRAVING",
+      fullMenuLink: "View Full Menu",
+      prevItem: "Previous item",
+      nextItem: "Next item",
+      add: "Add",
+      added: "In Tray",
+      categories: {
+        classics: "Classic Pizzas",
+        vip: "VIP Pizzas",
+        sides: "Sides & Crispy",
+        drinksDesserts: "Drinks & Desserts"
+      }
+    },
+    pillars: [
+      {
+        num: "01",
+        icon: "dough",
+        title: "48H FRESH DOUGH",
+        desc: "Prepared fresh every morning and slowly fermented for a light, airy crust."
+      },
+      {
+        num: "02",
+        icon: "fire",
+        title: "WOOD-FIRED HEAT",
+        desc: "Baked to order at high heat with secret house sauces and rich melted cheese."
+      },
+      {
+        num: "03",
+        icon: "branches",
+        title: "5 BRANCHES IN ALGERIA",
+        desc: "Oran, Algiers (Kouba & Sidi Yahia), Batna, and Mostaganem. Open daily 11:30–01:00."
+      },
+      {
+        num: "04",
+        icon: "club",
+        title: "THE MO CLUB",
+        desc: "+250 welcome points on signup and 1 DA = 1 pt. Free pizzas starting at 8,000 pts."
+      }
+    ],
+    signature: {
+      title: "LA MO PIZZA SIGNATURE",
+      desc: "Tomato sauce, Roquefort cream, seasoned beef, smoked chicken, juicy shrimp, tuna, mozzarella, and melted cheddar. Morad's flagship creation — loaded without compromise.",
+      ctaOrder: "Order Signature",
+      ctaAdd: "Add to Tray"
+    },
+    carte: {
+      title: "ALL, WITHOUT COMPROMISE",
+      subtitle: "29 artisanal recipes across 5 branches — tap any dish to add it to your tray.",
+      headings: {
+        classics: "Classic Pizzas",
+        vip: "VIP Pizzas",
+        sides: "Sides & Crispy",
+        drinks: "Drinks & Mojitos",
+        desserts: "Desserts"
+      },
+      add: "Add"
     },
     marquee: "✦ NOW OPEN IN 5 LOCATIONS ✦ THE HYPE IS REAL ✦ 100% FRESH ✦ NOW OPEN IN 5 LOCATIONS ✦ THE HYPE IS REAL ✦ 100% FRESH",
     marqueeAccent: "✦ 100% BENNA ✦",
@@ -145,6 +218,12 @@ export const locales = {
     },
     footer: {
       brand: "MO PIZZA",
+      tagline: "Wood-fired artisan pizza by Morad Oudia. 100% Fresh Dough • 100% Benna.",
+      branchesTitle: "Our 5 Branches",
+      navTitle: "Explore",
+      socialTitle: "Follow & Hours",
+      hoursLabel: "Opening Hours",
+      hoursValue: "Every day · 11:30 — 01:00",
       follow: "Follow @mopizza.off",
       citiesBar: ["ORAN", "BATNA", "ALGIERS (KOUBA & SIDI YAHIA)", "MOSTAGANEM"],
       copyright: "MO PIZZA • MORAD OUDIA'S OFFICIAL RESTAURANT • 100% بنة و 100% ضحك"
@@ -186,18 +265,38 @@ export const locales = {
       closedNow: "Closed",
       woodFired: "Wood-Fired",
       clubCtaTitle: "MO CLUB Loyalty Card",
-      clubCtaDesc: "+150 welcome points on signup · 1 DA = 1 pt · Free pizzas starting at 2,000 pts.",
+      clubCtaDesc: "+250 welcome points on signup · 1 DA = 1 pt · Free pizzas starting at 8,000 pts.",
       clubCtaBtn: "Get My MO CLUB Pass",
       trayPrefix: "Order Tray",
-      orderNow: "Order Now"
+      orderNow: "Order Now",
+      voiceStart: "Record voice note",
+      voiceStopSend: "Send voice note",
+      voiceCancel: "Cancel recording",
+      voiceRecording: "Recording...",
+      voiceListening: "Listening to your voice note...",
+      voicePlay: "Play voice note",
+      voicePause: "Pause voice note",
+      voiceNoteLabel: "Voice note",
+      voiceTooShort: "Voice note too short. Tap the mic and speak clearly.",
+      voiceMicDenied: "Microphone access blocked. Allow mic permission in your browser to send voice notes.",
+      voiceUnsupported: "Voice notes are not supported in this browser."
     },
     club: {
       title: "MO CLUB",
+      editorialHeadline: "MORE YOU ORDER,\nMORE YOU EARN",
+      bullets: [
+        "+250 free welcome points on instant activation.",
+        "1 DA spent = 1 point collected at the counter or on delivery.",
+        "8,000 pts = free Classic Pizza · 14,000 pts = free VIP Pizza."
+      ],
+      openJoinBtn: "Join for free",
+      openLookupBtn: "Already a member?",
+      backToOverview: "Back",
       subtitle: "Morad's official loyalty pass. Earn points on every DA spent across all 5 branches.",
       perks: [
-        { value: "+150 PTS", label: "Instant welcome bonus" },
+        { value: "+250 PTS", label: "Instant welcome bonus" },
         { value: "1 DA = 1 PT", label: "Scan at any cashier" },
-        { value: "2,000 PTS", label: "Free classic pizza" }
+        { value: "8,000 PTS", label: "Free classic pizza" }
       ],
       tabJoin: "Get My Card",
       tabLookup: "Already a Member?",
@@ -209,7 +308,7 @@ export const locales = {
       submitJoin: "Activate My MO CLUB Pass",
       submitLookup: "Open My Card",
       submitting: "Activating...",
-      lookupPlaceholder: "Phone (05...) or MO-XXXXXX",
+      lookupPlaceholder: "Member code (MO-XXXXXXXX)",
       cardProgram: "OFFICIAL LOYALTY PASS",
       pointsUnit: "MO POINTS",
       memberIdLabel: "MEMBER ID",
@@ -222,7 +321,10 @@ export const locales = {
       googleWalletBtn: "Add to Google Wallet",
       googleWalletLoading: "Preparing Google Wallet...",
       appleWalletBtn: "Apple Wallet Preview",
-      switchAccount: "Use another number",
+      switchAccount: "Use another card",
+      alreadyEnrolledHint: "Already registered? Open « Already a Member? » and enter your MO-... code.",
+      appleMemberLabel: "MEMBER",
+      appleNextRewardLabel: "NEXT REWARD",
       recentActivity: "Recent Activity",
       noActivity: "Show your QR code at any MO PIZZA branch counter to start earning points.",
       previewBadge: "LIVE CARD PREVIEW",
@@ -254,7 +356,10 @@ export const locales = {
       addressPlaceholder: "Ex: Akid Lotfi, near the mosque",
       noteLabel: "Delivery note (optional)",
       notePlaceholder: "Floor, building, gate code...",
-      clubOptIn: "Earn MO CLUB points (+150 welcome pts if new)",
+      clubOptIn: "Earn MO CLUB points (+250 welcome pts if new · redeem in-store)",
+      clubInStoreRedeemNote: "Free pizzas are redeemed in-store at the counter using your MO-... QR pass.",
+      closedNotice: "Branches are currently closed (open 11:30 AM – 01:00 AM). Direct phone call available when open.",
+      minOrderNotice: "Minimum delivery order is 450 DA (add {remaining} DA more).",
       primaryOrderBtn: "Order",
       orCallPrefix: "Or call directly:",
       confirmTitle: "Confirm Your Order",
@@ -284,6 +389,14 @@ export const locales = {
       brand: "MO PIZZA",
       findBranch: "فروعنا",
       club: "MO CLUB",
+      menu: "القائمة",
+      signature: "الخاصة",
+      carte: "البطاقة الكاملة",
+      branches: "الفروع",
+      hoursShort: "مفتوح · 11:30 — 01:00",
+      orderCta: "اطلب",
+      openMenu: "فتح القائمة",
+      closeMenu: "إغلاق القائمة",
       badge: "5 فروع • الجزائر",
       subtitle: "المطعم الرسمي لمراد أودية"
     },
@@ -374,12 +487,77 @@ export const locales = {
       quickCallLabel: "اتصل مباشرة بفرعك :",
       title1: "أكثر من",
       title2: "مجرد بيتزا.",
-      subtitle: "المطعم الرسمي لمراد أودية. من الأطباق التقليدية الأصيلة إلى أحدث وألذ نكهات الستريت فود.\n100% طازج. 100% بنّة.",
+      line1: "مخبوزة على الحطب.",
+      line2: "ذوق جزائري أصيل.",
+      line3: "100% بنة.",
+      subtitle: "المطعم الرسمي لمراد أودية. عجين طازج يتخمر 48 ساعة، صلصات منزلية، وأجبان ذائبة بسخاء في 5 فروع عبر الجزائر.",
       cta: "زورونا الآن",
+      ctaOrder: "اطلب الآن",
+      ctaCarte: "تصفح القائمة",
       ctaMenu: "تصفح القائمة",
       ctaCall: "اتصل بأقرب فرع",
+      videoPill: "شاهد فيديو الفرن",
+      videoClose: "إغلاق الفيديو",
       pauseVideo: "إيقاف الفيديو مؤقتاً",
       playVideo: "تشغيل الفيديو"
+    },
+    showcase: {
+      title: "اختر ما تشتهيه",
+      fullMenuLink: "القائمة الكاملة",
+      prevItem: "الصنف السابق",
+      nextItem: "الصنف التالي",
+      add: "أضف",
+      added: "في السلة",
+      categories: {
+        classics: "البيتزا الكلاسيكية",
+        vip: "بيتزا VIP",
+        sides: "المقبلات المقرمشة",
+        drinksDesserts: "المشروبات والتحليات"
+      }
+    },
+    pillars: [
+      {
+        num: "01",
+        icon: "dough",
+        title: "عجين طازج 48 ساعة",
+        desc: "يُحضّر يومياً ويتخمر ببطء لعجينة خفيفة، هشة ومقرمشة."
+      },
+      {
+        num: "02",
+        icon: "fire",
+        title: "مخبوزة على الحطب",
+        desc: "حرارة عالية، حواف ذهبية مقرمشة، صلصات سرية وأجبان ذائبة."
+      },
+      {
+        num: "03",
+        icon: "branches",
+        title: "5 فروع في الجزائر",
+        desc: "وهران، العاصمة (القبة وسيدي يحيى)، باتنة ومستغانم. مفتوح يومياً."
+      },
+      {
+        num: "04",
+        icon: "club",
+        title: "بطاقة MO CLUB",
+        desc: "+250 نقطة هدية و1 دج = 1 نقطة. بيتزا مجانية ابتداءً من 8,000 نقطة."
+      }
+    ],
+    signature: {
+      title: "بيتزا MO الخاصة",
+      desc: "صلصة طماطم، كريمة روكفور، لحم مفروم متبل، دجاج مدخن، جمبري طازج، تونة، موزاريلا وشيدر ذائب. وصفة مراد الأيقونية بكل سخاء.",
+      ctaOrder: "اطلب الخاصة",
+      ctaAdd: "أضف للسلة"
+    },
+    carte: {
+      title: "كل القائمة، بلا تنازلات",
+      subtitle: "29 وصفة محضّرة عند الطلب — اضغط على أي طبق لإضافته إلى سلتك.",
+      headings: {
+        classics: "البيتزا الكلاسيكية",
+        vip: "بيتزا VIP",
+        sides: "المقبلات المقرمشة",
+        drinks: "المشروبات والموهيتو",
+        desserts: "التحليات"
+      },
+      add: "أضف"
     },
     marquee: "✦ متواجدون الآن في 5 فروع ✦ حماس حقيقي ✦ 100% فريش ✦ متواجدون الآن في 5 فروع ✦ حماس حقيقي ✦ 100% فريش",
     marqueeAccent: "✦ 100% بنة ✦",
@@ -425,6 +603,12 @@ export const locales = {
     },
     footer: {
       brand: "MO PIZZA",
+      tagline: "بيتزا مخبوزة على الحطب من مراد أودية. 100% عجين طازج • 100% بنة.",
+      branchesTitle: "فروعنا الخمسة",
+      navTitle: "تصفح الموقع",
+      socialTitle: "التواصل والأوقات",
+      hoursLabel: "أوقات العمل",
+      hoursValue: "يومياً · 11:30 — 01:00",
       follow: "تابعنا @mopizza.off",
       citiesBar: ["وهران", "باتنة", "العاصمة (القبة وسيدي يحيى)", "مستغانم"],
       copyright: "MO PIZZA • المطعم الرسمي لمراد أودية • 100% بنة و 100% ضحك"
@@ -466,18 +650,38 @@ export const locales = {
       closedNow: "مغلق",
       woodFired: "على الحطب",
       clubCtaTitle: "بطاقة الوفاء MO CLUB",
-      clubCtaDesc: "+150 نقطة هدية عند التسجيل · 1 دج = 1 نقطة · بيتزا مجانية ابتداءً من 2000 نقطة.",
+      clubCtaDesc: "+250 نقطة هدية عند التسجيل · 1 دج = 1 نقطة · بيتزا مجانية ابتداءً من 8,000 نقطة.",
       clubCtaBtn: "أنشئ بطاقتي الآن",
       trayPrefix: "سلة الطلب",
-      orderNow: "اطلب الآن"
+      orderNow: "اطلب الآن",
+      voiceStart: "تسجيل رسالة صوتية",
+      voiceStopSend: "إرسال الرسالة الصوتية",
+      voiceCancel: "إلغاء التسجيل",
+      voiceRecording: "جاري التسجيل...",
+      voiceListening: "جاري الاستماع لرسالتك الصوتية...",
+      voicePlay: "تشغيل الرسالة الصوتية",
+      voicePause: "إيقاف مؤقت",
+      voiceNoteLabel: "رسالة صوتية",
+      voiceTooShort: "التسجيل قصير جداً. اضغط على الميكروفون وتحدث بوضوح.",
+      voiceMicDenied: "تم رفض صلاحية الميكروفون. فعّل الميكروفون من إعدادات المتصفح.",
+      voiceUnsupported: "الرسائل الصوتية غير مدعومة في هذا المتصفح."
     },
     club: {
       title: "MO CLUB",
+      editorialHeadline: "كل ما تطلب أكثر،\nتربح أكثر",
+      bullets: [
+        "+250 نقطة هدية فورية عند التفعيل.",
+        "1 دينار = 1 نقطة عند الدفع في المطعم أو التوصيل.",
+        "8,000 نقطة = بيتزا كلاسيكية مجانية · 14,000 نقطة = بيتزا VIP."
+      ],
+      openJoinBtn: "سجل مجاناً",
+      openLookupBtn: "لديك بطاقة؟",
+      backToOverview: "رجوع",
       subtitle: "بطاقة الوفاء الرسمية من مراد أودية. اجمع النقاط مع كل دينار تنفقه في جميع الفروع الخمسة.",
       perks: [
-        { value: "+150 نقطة", label: "هدية ترحيب فورية" },
+        { value: "+250 نقطة", label: "هدية ترحيب فورية" },
         { value: "1 دج = 1 نقطة", label: "امسح الرمز عند الصندوق" },
-        { value: "2,000 نقطة", label: "بيتزا كلاسيكية مجانية" }
+        { value: "8,000 نقطة", label: "بيتزا كلاسيكية مجانية" }
       ],
       tabJoin: "بطاقة جديدة",
       tabLookup: "لديك بطاقة؟",
@@ -489,7 +693,7 @@ export const locales = {
       submitJoin: "تفعيل بطاقة MO CLUB",
       submitLookup: "فتح بطاقتي",
       submitting: "جاري التفعيل...",
-      lookupPlaceholder: "رقم الهاتف (05...) أو MO-XXXXXX",
+      lookupPlaceholder: "رمز العضو (MO-XXXXXXXX)",
       cardProgram: "بطاقة الوفاء الرسمية",
       pointsUnit: "نقطة MO",
       memberIdLabel: "رقم العضو",
@@ -502,7 +706,10 @@ export const locales = {
       googleWalletBtn: "إضافة إلى Google Wallet",
       googleWalletLoading: "جاري تحضير Google Wallet...",
       appleWalletBtn: "معاينة Apple Wallet",
-      switchAccount: "استخدام رقم آخر",
+      switchAccount: "استخدام بطاقة أخرى",
+      alreadyEnrolledHint: "مسجل مسبقاً؟ انتقل إلى « لديك بطاقة؟ » وأدخل رمز MO-... الخاص بك.",
+      appleMemberLabel: "العضو",
+      appleNextRewardLabel: "المكافأة القادمة",
       recentActivity: "آخر العمليات",
       noActivity: "أظهر رمز QR الخاص بك للكاشير في أي فرع لبدء جمع النقاط فوراً.",
       previewBadge: "معاينة مباشرة للبطاقة",
@@ -534,7 +741,10 @@ export const locales = {
       addressPlaceholder: "مثال: عقيد لطفي، قرب المسجد",
       noteLabel: "ملاحظة للموزع (اختياري)",
       notePlaceholder: "الطابق، العمارة...",
-      clubOptIn: "اجمع نقاط MO CLUB (+150 نقطة هدية للمسجلين الجدد)",
+      clubOptIn: "اجمع نقاط MO CLUB (+250 نقطة للمسجلين الجدد · الاستبدال في المطعم)",
+      clubInStoreRedeemNote: "يتم استبدال البيتزا المجانية في المطعم عبر إظهار رمز QR الخاص بك.",
+      closedNotice: "الفروع مغلقة حالياً (أوقات العمل: 11:30 صباحاً – 01:00 ليلاً).",
+      minOrderNotice: "الحد الأدنى لطلب التوصيل هو 450 دج (أضف {remaining} دج).",
       primaryOrderBtn: "اطلب الآن",
       orCallPrefix: "أو اتصل مباشرة:",
       confirmTitle: "تأكيد إرسال الطلب",
@@ -564,6 +774,14 @@ export const locales = {
       brand: "MO PIZZA",
       findBranch: "Trouver un resto",
       club: "MO CLUB",
+      menu: "Menu",
+      signature: "Signature",
+      carte: "La Carte",
+      branches: "Agences",
+      hoursShort: "Ouvert · 11h30 — 01h",
+      orderCta: "Commander",
+      openMenu: "Ouvrir le menu",
+      closeMenu: "Fermer le menu",
       badge: "5 RESTOS • DZ",
       subtitle: "LE RESTO DE MORAD OUDIA"
     },
@@ -654,12 +872,77 @@ export const locales = {
       quickCallLabel: "Appel direct par agence :",
       title1: "BIEN PLUS QUE",
       title2: "DE LA PIZZA.",
-      subtitle: "Le restaurant officiel de Morad Oudia. Un menu varié allant de la pure tradition aux saveurs modernes de la street food.\n100% Frais. 100% Goût.",
+      line1: "FEU DE BOIS.",
+      line2: "GOÛT D'ALGÉRIE.",
+      line3: "100% BENNA.",
+      subtitle: "Le restaurant officiel de Morad Oudia. Pâte fraîche fermentée 48h, sauces maison et fromages fondants dans nos 5 agences en Algérie.",
       cta: "Rendez-nous visite",
+      ctaOrder: "Commander",
+      ctaCarte: "Voir la carte",
       ctaMenu: "Voir le Menu",
       ctaCall: "Appeler un Resto",
+      videoPill: "Voir la vidéo du four",
+      videoClose: "Fermer la vidéo",
       pauseVideo: "Mettre la vidéo en pause",
       playVideo: "Lire la vidéo"
+    },
+    showcase: {
+      title: "CHOISISSEZ VOTRE FAIM",
+      fullMenuLink: "Toute la carte",
+      prevItem: "Plat précédent",
+      nextItem: "Plat suivant",
+      add: "Ajouter",
+      added: "Ajouté",
+      categories: {
+        classics: "Pizzas Classiques",
+        vip: "Pizzas VIP",
+        sides: "Sides & Crispy",
+        drinksDesserts: "Boissons & Desserts"
+      }
+    },
+    pillars: [
+      {
+        num: "01",
+        icon: "dough",
+        title: "PÂTE FRAÎCHE 48H",
+        desc: "Préparée chaque matin et fermentée lentement pour une croûte légère et aérienne."
+      },
+      {
+        num: "02",
+        icon: "fire",
+        title: "CUITE AU FEU DE BOIS",
+        desc: "Saisie à la commande avec nos sauces secrètes et fromages généreusement fondus."
+      },
+      {
+        num: "03",
+        icon: "branches",
+        title: "5 AGENCES EN ALGÉRIE",
+        desc: "Oran, Alger (Kouba & Sidi Yahia), Batna et Mostaganem. Ouvert 7j/7 jusqu'à 01h."
+      },
+      {
+        num: "04",
+        icon: "club",
+        title: "LE MO CLUB",
+        desc: "+250 pts offerts à l'inscription et 1 DA = 1 pt. Pizzas offertes dès 8 000 pts."
+      }
+    ],
+    signature: {
+      title: "LA MO PIZZA SIGNATURE",
+      desc: "Sauce tomate, crème roquefort, viande hachée, poulet fumé, crevettes, thon, mozzarella et cheddar fondant. La création signature de Morad, généreuse et sans compromis.",
+      ctaOrder: "Commander",
+      ctaAdd: "Ajouter au panier"
+    },
+    carte: {
+      title: "TOUT, SANS COMPROMIS",
+      subtitle: "Les 29 recettes MO PIZZA — cliquez sur un plat pour l'ajouter directement à votre panier.",
+      headings: {
+        classics: "Pizzas Classiques",
+        vip: "Pizzas VIP",
+        sides: "Sides & Crispy",
+        drinks: "Boissons & Mojitos",
+        desserts: "Desserts"
+      },
+      add: "Ajouter"
     },
     marquee: "✦ DÉSORMAIS DANS 5 LIEUX ✦ LA HYPE EST RÉELLE ✦ 100% FRAIS ✦ DÉSORMAIS DANS 5 LIEUX ✦ LA HYPE EST RÉELLE ✦ 100% FRAIS",
     marqueeAccent: "✦ 100% BENNA ✦",
@@ -705,6 +988,12 @@ export const locales = {
     },
     footer: {
       brand: "MO PIZZA",
+      tagline: "Pizzas artisanales au feu de bois par Morad Oudia. 100% Pâte Fraîche • 100% Benna.",
+      branchesTitle: "Nos 5 Agences",
+      navTitle: "Navigation",
+      socialTitle: "Réseaux & Horaires",
+      hoursLabel: "Horaires",
+      hoursValue: "Tous les jours · 11h30 — 01h00",
       follow: "Suivez @mopizza.off",
       citiesBar: ["ORAN", "BATNA", "ALGER (KOUBA & SIDI YAHIA)", "MOSTAGANEM"],
       copyright: "MO PIZZA • LE RESTAURANT OFFICIEL DE MORAD OUDIA • 100% بنة و 100% ضحك"
@@ -746,18 +1035,38 @@ export const locales = {
       closedNow: "Fermé",
       woodFired: "Feu de bois",
       clubCtaTitle: "Carte Fidélité MO CLUB",
-      clubCtaDesc: "+150 pts offerts à l'inscription · 1 DA = 1 pt · Pizzas offertes dès 2 000 pts.",
+      clubCtaDesc: "+250 pts offerts à l'inscription · 1 DA = 1 pt · Pizzas offertes dès 8 000 pts.",
       clubCtaBtn: "Créer ma carte MO CLUB",
       trayPrefix: "Panier",
-      orderNow: "Commander"
+      orderNow: "Commander",
+      voiceStart: "Enregistrer un vocal",
+      voiceStopSend: "Envoyer le vocal",
+      voiceCancel: "Annuler l'enregistrement",
+      voiceRecording: "Enregistrement...",
+      voiceListening: "Écoute de votre vocal...",
+      voicePlay: "Écouter le vocal",
+      voicePause: "Mettre en pause",
+      voiceNoteLabel: "Message vocal",
+      voiceTooShort: "Vocal trop court. Appuyez sur le micro et parlez.",
+      voiceMicDenied: "Accès micro refusé. Autorisez le microphone dans votre navigateur.",
+      voiceUnsupported: "Les messages vocaux ne sont pas pris en charge sur ce navigateur."
     },
     club: {
       title: "MO CLUB",
+      editorialHeadline: "PLUS VOUS COMMANDEZ,\nPLUS VOUS GAGNEZ",
+      bullets: [
+        "+250 points offerts dès votre inscription gratuite.",
+        "1 DA dépensé = 1 point gagné au comptoir ou en livraison.",
+        "8 000 pts = Pizza Classique offerte · 14 000 pts = Pizza VIP."
+      ],
+      openJoinBtn: "S'inscrire gratuitement",
+      openLookupBtn: "Déjà inscrit ?",
+      backToOverview: "Retour",
       subtitle: "La carte fidélité officielle de Morad Oudia. Cumulez des points sur chaque dinar dans nos 5 agences.",
       perks: [
-        { value: "+150 PTS", label: "Bonus de bienvenue offert" },
+        { value: "+250 PTS", label: "Bonus de bienvenue offert" },
         { value: "1 DA = 1 PT", label: "Scan caisse en 2 secondes" },
-        { value: "2 000 PTS", label: "Pizza Classique offerte" }
+        { value: "8 000 PTS", label: "Pizza Classique offerte" }
       ],
       tabJoin: "Créer ma carte",
       tabLookup: "Déjà inscrit ?",
@@ -769,7 +1078,7 @@ export const locales = {
       submitJoin: "Activer ma carte MO CLUB",
       submitLookup: "Retrouver ma carte",
       submitting: "Activation...",
-      lookupPlaceholder: "Téléphone (05...) ou MO-XXXXXX",
+      lookupPlaceholder: "Code membre (MO-XXXXXXXX)",
       cardProgram: "CARTE FIDÉLITÉ OFFICIELLE",
       pointsUnit: "POINTS MO",
       memberIdLabel: "CODE MEMBRE",
@@ -782,7 +1091,10 @@ export const locales = {
       googleWalletBtn: "Ajouter à Google Wallet",
       googleWalletLoading: "Préparation Google Wallet...",
       appleWalletBtn: "Aperçu Apple Wallet",
-      switchAccount: "Changer de numéro",
+      switchAccount: "Changer de carte",
+      alreadyEnrolledHint: "Déjà inscrit ? Utilisez « Déjà inscrit ? » avec votre code membre MO-....",
+      appleMemberLabel: "MEMBRE",
+      appleNextRewardLabel: "PROCHAIN CADEAU",
       recentActivity: "Historique récent",
       noActivity: "Présentez votre QR code au comptoir pour cumuler vos premiers points.",
       previewBadge: "APERÇU CARTE EN DIRECT",
@@ -814,7 +1126,10 @@ export const locales = {
       addressPlaceholder: "Ex : Akid Lotfi, près de la mosquée",
       noteLabel: "Note livreur (optionnel)",
       notePlaceholder: "Étage, bâtiment, repère...",
-      clubOptIn: "Cumuler mes points MO CLUB (+150 pts si nouveau)",
+      clubOptIn: "Cumuler mes points MO CLUB (+250 pts si nouveau · échange en agence)",
+      clubInStoreRedeemNote: "Les pizzas offertes s'échangent uniquement au comptoir avec votre QR MO CLUB.",
+      closedNotice: "Nos agences sont actuellement fermées (horaires : 11h30 – 01h00).",
+      minOrderNotice: "Commande minimum livraison : 450 DA (ajoutez {remaining} DA).",
       primaryOrderBtn: "Commander",
       orCallPrefix: "Ou appeler directement :",
       confirmTitle: "Confirmer la commande",

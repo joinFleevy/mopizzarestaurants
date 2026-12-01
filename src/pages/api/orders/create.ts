@@ -1,14 +1,28 @@
 import type { APIRoute } from 'astro';
 import {
   SupabaseAdminError,
-  normalizeBranchId,
-  normalizeDzPhone
+  normalizeDzPhone,
+  parseStrictBranchId
 } from '../../../lib/supabaseAdmin';
 import { createDeliveryOrder } from '../../../lib/ordersAdmin';
+import { getBranchStatus } from '../../../utils/businessHours.js';
+import { getClientIp } from '../../../lib/rateLimit';
 
 export const prerender = false;
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
+  const { isOpen } = getBranchStatus();
+  if (!isOpen) {
+    return new Response(
+      JSON.stringify({
+        error:
+          'Nos agences sont actuellement fermées (horaires : 11h30 – 01h00). Revenez dès 11h30 !',
+        code: 'BRANCH_CLOSED'
+      }),
+      { status: 403, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+    );
+  }
+
   let body: {
     branchId?: unknown;
     customerName?: unknown;
@@ -33,9 +47,18 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   const address = typeof body.address === 'string' ? body.address.trim() : '';
   const note =
     typeof body.note === 'string' && body.note.trim() ? body.note.trim().slice(0, 140) : undefined;
-  const branchId = normalizeBranchId(
+  const branchId = parseStrictBranchId(
     typeof body.branchId === 'string' ? body.branchId : undefined
   );
+  if (!branchId) {
+    return new Response(
+      JSON.stringify({
+        error: 'Agence sélectionnée invalide.',
+        code: 'INVALID_BRANCH'
+      }),
+      { status: 400, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
   const clubOptIn = body.clubOptIn !== false;
 
   if (customerName.length < 2 || customerName.length > 60) {
@@ -69,8 +92,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     );
   }
 
-  const forwardedFor = request.headers.get('x-forwarded-for') || '';
-  const clientIp = forwardedFor.split(',')[0].trim() || clientAddress || 'unknown';
+  const clientIp = getClientIp(request, clientAddress);
 
   try {
     const { order } = await createDeliveryOrder({

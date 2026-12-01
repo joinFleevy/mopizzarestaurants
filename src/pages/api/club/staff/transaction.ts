@@ -1,38 +1,41 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import type { APIRoute } from 'astro';
-import { getServerEnv } from '../../../../lib/env';
+import { LOYALTY_CONFIG } from '../../../../lib/loyaltyConfig';
 import {
   SupabaseAdminError,
   applyMemberTransaction,
   findMemberById,
   findMemberByQuery,
   getMemberTransactions,
-  normalizeBranchId
+  normalizeBranchId,
+  normalizeMemberCode
 } from '../../../../lib/supabaseAdmin';
+import { findRecentCompletedDeliveryOrder } from '../../../../lib/ordersAdmin';
 import { syncGoogleWalletPoints } from '../../../../lib/googleWallet';
-import { enforceBranchScope, getStaffSessionFromRequest } from '../../../../lib/staffAuth';
+import { enforceBranchScope, requireActiveStaffSession } from '../../../../lib/staffAuth';
 
 export const prerender = false;
 
-function verifyStaffPin(candidate: string): boolean {
-  const expected = (getServerEnv('STAFF_PIN') || '2025').trim();
-  const actual = String(candidate || '').trim();
-  if (!expected || !actual) return false;
-
-  const expectedDigest = createHash('sha256').update(expected).digest();
-  const actualDigest = createHash('sha256').update(actual).digest();
-  return timingSafeEqual(expectedDigest, actualDigest);
-}
-
 export const POST: APIRoute = async ({ request }) => {
+  const session = await requireActiveStaffSession(request);
+  if (!session) {
+    return new Response(
+      JSON.stringify({
+        error: 'Session expirée ou non autorisée. Connectez-vous sur /admin.',
+        code: 'UNAUTHORIZED'
+      }),
+      { status: 401, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+    );
+  }
+
   let body: {
-    pin?: unknown;
-    useSession?: unknown;
     action?: unknown;
     query?: unknown;
     memberId?: unknown;
     amountDzd?: unknown;
+    pointsDelta?: unknown;
     rewardType?: unknown;
+    verifiedMemberCode?: unknown;
+    idempotencyKey?: unknown;
     branchId?: unknown;
     note?: unknown;
   };
@@ -46,40 +49,19 @@ export const POST: APIRoute = async ({ request }) => {
     });
   }
 
-  const session = getStaffSessionFromRequest(request);
-  const suppliedPin =
-    typeof body.pin === 'string' && body.pin.trim()
-      ? body.pin
-      : request.headers.get('x-staff-pin') || '';
-
-  const hasValidSession = Boolean(session);
-  const hasValidPin = Boolean(suppliedPin) && verifyStaffPin(suppliedPin);
-
-  if (!hasValidSession && !hasValidPin) {
-    return new Response(
-      JSON.stringify({ error: 'Accès caisse refusé.', code: 'INVALID_PIN' }),
-      { status: 401, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-
   const action = typeof body.action === 'string' ? body.action.trim() : '';
-
-  if (action === 'verify') {
-    return new Response(JSON.stringify({ ok: true }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
-  }
-
   const query = typeof body.query === 'string' ? body.query.trim() : '';
   const memberId = typeof body.memberId === 'string' ? body.memberId.trim() : '';
   const requestedBranch = typeof body.branchId === 'string' ? body.branchId : undefined;
-  const branchId = session
-    ? normalizeBranchId(enforceBranchScope(session, requestedBranch) || requestedBranch)
-    : normalizeBranchId(requestedBranch);
+  const scopedBranch = enforceBranchScope(session, requestedBranch);
+  const branchId = normalizeBranchId(scopedBranch || requestedBranch || session.branchId);
   const note =
     typeof body.note === 'string' && body.note.trim()
       ? body.note.trim().slice(0, 120)
+      : undefined;
+  const idempotencyKey =
+    typeof body.idempotencyKey === 'string' && body.idempotencyKey.trim()
+      ? body.idempotencyKey.trim().slice(0, 80)
       : undefined;
 
   try {
@@ -97,11 +79,18 @@ export const POST: APIRoute = async ({ request }) => {
           { status: 404, headers: { 'Content-Type': 'application/json' } }
         );
       }
-      const transactions = await getMemberTransactions(member.id, 10);
-      return new Response(JSON.stringify({ member, transactions }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      const lookupBy = normalizeMemberCode(query) ? 'code' : 'phone';
+      const [transactions, recentDeliveryOrder] = await Promise.all([
+        getMemberTransactions(member.id, 10),
+        findRecentCompletedDeliveryOrder(member.phone_e164, 3)
+      ]);
+      return new Response(
+        JSON.stringify({ member, transactions, lookupBy, recentDeliveryOrder }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        }
+      );
     }
 
     const member = memberId
@@ -119,10 +108,16 @@ export const POST: APIRoute = async ({ request }) => {
 
     if (action === 'earn') {
       const parsedAmount = Number(body.amountDzd);
-      if (!Number.isFinite(parsedAmount) || parsedAmount < 50 || parsedAmount > 200000) {
+      if (
+        !Number.isFinite(parsedAmount) ||
+        parsedAmount < LOYALTY_CONFIG.minEarnDzd ||
+        parsedAmount > LOYALTY_CONFIG.maxEarnDzd
+      ) {
         return new Response(
           JSON.stringify({
-            error: 'Montant invalide (entre 50 et 200 000 DA).',
+            error: `Montant invalide (entre ${LOYALTY_CONFIG.minEarnDzd} et ${LOYALTY_CONFIG.maxEarnDzd.toLocaleString(
+              'fr-FR'
+            )} DA).`,
             code: 'INVALID_AMOUNT'
           }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
@@ -133,14 +128,19 @@ export const POST: APIRoute = async ({ request }) => {
       const result = await applyMemberTransaction({
         memberId: member.id,
         txType: 'earn',
-        pointsDelta: amountDzd,
+        pointsDelta: amountDzd * LOYALTY_CONFIG.pointsPerDzd,
         amountDzd,
         branchId,
-        note: note || `Achat en agence (${amountDzd.toLocaleString('fr-FR')} DA)`
+        note: note || `Achat en agence (${amountDzd.toLocaleString('fr-FR')} DA)`,
+        staffId: session.userId,
+        staffName: session.displayName,
+        idempotencyKey
       });
 
       const [walletSync, transactions] = await Promise.all([
-        syncGoogleWalletPoints(result.member),
+        result.member.google_wallet_object_id && !result.duplicate
+          ? syncGoogleWalletPoints(result.member)
+          : Promise.resolve(null),
         getMemberTransactions(result.member.id, 10)
       ]);
 
@@ -149,15 +149,31 @@ export const POST: APIRoute = async ({ request }) => {
           member: result.member,
           transaction: result.transaction,
           transactions,
+          duplicate: Boolean(result.duplicate),
           walletSync
         }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
+        { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
       );
     }
 
     if (action === 'redeem') {
+      const verifiedCode = normalizeMemberCode(
+        typeof body.verifiedMemberCode === 'string' ? body.verifiedMemberCode : ''
+      );
+      if (!verifiedCode || verifiedCode !== member.member_code) {
+        return new Response(
+          JSON.stringify({
+            error:
+              'Scannez le QR code ou saisissez le code membre (MO-...) présenté par le client pour valider l’échange.',
+            code: 'CODE_VERIFICATION_REQUIRED'
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
       const rewardType = body.rewardType === 'vip' ? 'vip' : 'classic';
-      const cost = rewardType === 'vip' ? 3500 : 2000;
+      const cost =
+        rewardType === 'vip' ? LOYALTY_CONFIG.vipRewardPts : LOYALTY_CONFIG.classicRewardPts;
       const rewardLabel =
         rewardType === 'vip' ? 'Pizza VIP Gratuite' : 'Pizza Classique Gratuite';
 
@@ -177,11 +193,16 @@ export const POST: APIRoute = async ({ request }) => {
         pointsDelta: -cost,
         amountDzd: 0,
         branchId,
-        note: note || rewardLabel
+        note: note || rewardLabel,
+        staffId: session.userId,
+        staffName: session.displayName,
+        idempotencyKey
       });
 
       const [walletSync, transactions] = await Promise.all([
-        syncGoogleWalletPoints(result.member),
+        result.member.google_wallet_object_id && !result.duplicate
+          ? syncGoogleWalletPoints(result.member)
+          : Promise.resolve(null),
         getMemberTransactions(result.member.id, 10)
       ]);
 
@@ -190,9 +211,89 @@ export const POST: APIRoute = async ({ request }) => {
           member: result.member,
           transaction: result.transaction,
           transactions,
+          duplicate: Boolean(result.duplicate),
           walletSync
         }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
+        { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    if (action === 'adjust') {
+      if (session.role !== 'super_admin') {
+        return new Response(
+          JSON.stringify({
+            error: 'Ajustement réservé au Super-Admin HQ.',
+            code: 'FORBIDDEN'
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      const rawDelta = Number(body.pointsDelta);
+      const pointsDelta = Math.round(rawDelta);
+      if (
+        !Number.isFinite(rawDelta) ||
+        pointsDelta === 0 ||
+        Math.abs(pointsDelta) > LOYALTY_CONFIG.maxAdjustPts
+      ) {
+        return new Response(
+          JSON.stringify({
+            error: `Variation de points invalide (entre -${LOYALTY_CONFIG.maxAdjustPts} et +${LOYALTY_CONFIG.maxAdjustPts}, non nul).`,
+            code: 'INVALID_DELTA'
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (!note || note.length < 4) {
+        return new Response(
+          JSON.stringify({
+            error: 'Motif d’ajustement obligatoire (min 4 caractères).',
+            code: 'NOTE_REQUIRED'
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (pointsDelta < 0 && member.points_balance + pointsDelta < 0) {
+        return new Response(
+          JSON.stringify({
+            error: `Solde insuffisant (${member.points_balance} pts disponibles).`,
+            code: 'INSUFFICIENT_POINTS'
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      const targetBranch = scopedBranch || member.preferred_branch || 'oran';
+      const result = await applyMemberTransaction({
+        memberId: member.id,
+        txType: 'adjust',
+        pointsDelta,
+        amountDzd: 0,
+        branchId: targetBranch,
+        note,
+        staffId: session.userId,
+        staffName: session.displayName,
+        idempotencyKey
+      });
+
+      const [walletSync, transactions] = await Promise.all([
+        result.member.google_wallet_object_id && !result.duplicate
+          ? syncGoogleWalletPoints(result.member)
+          : Promise.resolve(null),
+        getMemberTransactions(result.member.id, 10)
+      ]);
+
+      return new Response(
+        JSON.stringify({
+          member: result.member,
+          transaction: result.transaction,
+          transactions,
+          duplicate: Boolean(result.duplicate),
+          walletSync
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
       );
     }
 

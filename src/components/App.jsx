@@ -7,15 +7,16 @@ import { CartProvider, useCart } from './CartContext.jsx';
 import { Header } from './Header.jsx';
 import { Hero } from './Hero.jsx';
 import { Marquee } from './Marquee.jsx';
+import { MenuShowcase } from './MenuShowcase.jsx';
+import { BrandPillars } from './BrandPillars.jsx';
+import { SignatureSpotlight } from './SignatureSpotlight.jsx';
+import { ClubSection } from './ClubSection.jsx';
+import { FullMenuCarte } from './FullMenuCarte.jsx';
 import { Locations } from './Locations.jsx';
-import { FoodShowcase } from './FoodShowcase.jsx';
-import { MenuSection } from './MenuSection.jsx';
-import { Reviews } from './Reviews.jsx';
 import { Footer } from './Footer.jsx';
 import { MobileActionBar } from './MobileActionBar.jsx';
 import { FloatingOrderTray } from './FloatingOrderTray.jsx';
 import { OrderModal } from './OrderModal.jsx';
-import { ClubSection } from './ClubSection.jsx';
 import { ChatLauncher } from './ChatLauncher.jsx';
 
 export const LangContext = createContext('fr');
@@ -25,7 +26,6 @@ function MainApp() {
   const [selectedOrderItem, setSelectedOrderItem] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [preferredBranchId, setPreferredBranchId] = useState(null);
-  const [menuCategory, setMenuCategory] = useState('all');
   const { isCartModalOpen, closeCart } = useCart();
 
   useEffect(() => {
@@ -41,7 +41,7 @@ function MainApp() {
       if (savedBranch && branchesInfo.some((b) => b.id === savedBranch)) {
         setPreferredBranchId(savedBranch);
       }
-    } catch (e) {
+    } catch {
       // Ignore storage errors
     }
   }, []);
@@ -50,7 +50,7 @@ function MainApp() {
     setPreferredBranchId(branchId);
     try {
       localStorage.setItem('mopizza_branch', branchId);
-    } catch (e) {
+    } catch {
       // Ignore storage errors
     }
   };
@@ -72,16 +72,10 @@ function MainApp() {
   }, [lang]);
 
   const isRtl = lang === 'ar';
-  const t = locales[lang];
+  const t = locales[lang] || locales.fr;
 
   const handleOpenOrder = (item = null) => {
     setSelectedOrderItem(item);
-    setIsModalOpen(true);
-  };
-
-  const handleQuickCallBranch = (branchId) => {
-    handleSelectBranch(branchId);
-    setSelectedOrderItem(null);
     setIsModalOpen(true);
   };
 
@@ -92,7 +86,6 @@ function MainApp() {
   };
 
   const handleFocusMenuItem = (itemId) => {
-    setMenuCategory('all');
     window.setTimeout(() => {
       const targetEl = document.querySelector(`[data-menu-item="${CSS.escape(itemId)}"]`);
       if (!targetEl) return;
@@ -109,31 +102,24 @@ function MainApp() {
   return (
     <LangContext.Provider value={lang}>
       <div
-        className="min-h-screen bg-[#FFFDF5] font-sans text-[#111111] selection:bg-mo-orange selection:text-black overflow-x-clip pb-20 md:pb-0 relative"
+        className="min-h-screen bg-[#FBFAF7] font-sans text-[#171411] selection:bg-[#ED732D] selection:text-white overflow-x-clip pb-20 md:pb-0 relative"
         dir={isRtl ? 'rtl' : 'ltr'}
       >
         <Header lang={lang} setLang={setLang} onOpenOrder={() => handleOpenOrder(null)} />
-        <Hero
-          onOpenOrder={() => handleOpenOrder(null)}
-          preferredBranchId={preferredBranchId}
-          onQuickCallBranch={handleQuickCallBranch}
-        />
+        <Hero onOpenOrder={() => handleOpenOrder(null)} />
         <Marquee />
-        <MenuSection
-          onSelectItem={(item) => handleOpenOrder(item)}
-          activeCategory={menuCategory}
-          onCategoryChange={setMenuCategory}
-        />
-        <FoodShowcase onOpenOrder={() => handleOpenOrder(null)} />
-        <Locations preferredBranchId={preferredBranchId} onSelectBranch={handleSelectBranch} />
+        <MenuShowcase />
+        <BrandPillars />
+        <SignatureSpotlight onOpenOrder={() => handleOpenOrder(null)} />
         <ClubSection preferredBranchId={preferredBranchId} onSelectBranch={handleSelectBranch} />
-        <Reviews />
+        <FullMenuCarte />
+        <Locations preferredBranchId={preferredBranchId} onSelectBranch={handleSelectBranch} />
         <Footer />
 
-        {/* Floating Order Tray (Desktop only; Mobile uses MobileActionBar to avoid screen blocking) */}
-        <FloatingOrderTray t={t} isRtl={isRtl} />
+        {/* Floating Order Tray (Desktop only) */}
+        <FloatingOrderTray t={t} isRtl={isRtl} lang={lang} />
 
-        {/* Lazy-loaded Rich-Card AI Chatbot */}
+        {/* Lazy-loaded Rich-Card AI Chatbot with Voice Notes */}
         <ChatLauncher
           onOpenOrder={() => handleOpenOrder(null)}
           onSelectBranch={handleSelectBranch}
@@ -142,9 +128,9 @@ function MainApp() {
         />
 
         {/* Mobile Sticky Quick Action Bar */}
-        <MobileActionBar onOpenOrder={() => handleOpenOrder(null)} t={t} isRtl={isRtl} />
+        <MobileActionBar onOpenOrder={() => handleOpenOrder(null)} t={t} isRtl={isRtl} lang={lang} />
 
-        {/* Call to Order Modal */}
+        {/* 2-Click Order & Call Modal */}
         <OrderModal
           isOpen={isAnyModalOpen}
           onClose={handleCloseOrder}

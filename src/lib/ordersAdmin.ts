@@ -1,15 +1,17 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import menuData from '../data/menu.json';
+import { LOYALTY_CONFIG } from './loyaltyConfig';
 import {
   SupabaseAdminError,
+  applyMemberTransaction,
   createMemberWithWelcome,
   findMemberByPhone,
-  normalizeBranchId,
+  parseStrictBranchId,
   supabaseRest,
   type MoClubMember
 } from './supabaseAdmin';
 import { syncGoogleWalletPoints } from './googleWallet';
-import { hashPassword } from './staffAuth';
+import { hashPassword, invalidateStaffUserCache } from './staffAuth';
 
 export interface MoStaffUserRecord {
   id: string;
@@ -169,12 +171,22 @@ export async function createDeliveryOrder(input: {
 }): Promise<{
   order: Omit<MoOrderRecord, 'client_ip'>;
 }> {
-  const branchId = normalizeBranchId(input.branchId);
+  const branchId = parseStrictBranchId(input.branchId);
+  if (!branchId) {
+    throw new SupabaseAdminError('INVALID_BRANCH', 'Agence sélectionnée invalide.', 400);
+  }
   const { items, totalDzd } = sanitizeOrderItems(input.items);
+  if (totalDzd < LOYALTY_CONFIG.minDeliveryOrderDzd) {
+    throw new SupabaseAdminError(
+      'MIN_ORDER_NOT_MET',
+      `Commande minimum en livraison : ${LOYALTY_CONFIG.minDeliveryOrderDzd} DA.`,
+      400
+    );
+  }
 
   await checkOrderSpamLimit(input.phoneE164, input.clientIp);
 
-  const existingMember = await findMemberByPhone(input.phoneE164);
+  const existingMember = input.clubOptIn ? await findMemberByPhone(input.phoneE164) : null;
   const statusToken = randomBytes(12).toString('hex');
 
   const inserted = await supabaseRest<MoOrderRecord[]>('mo_orders', {
@@ -190,7 +202,7 @@ export async function createDeliveryOrder(input: {
       total_dzd: totalDzd,
       status: 'pending',
       club_opt_in: Boolean(input.clubOptIn),
-      club_member_id: existingMember ? existingMember.id : null,
+      club_member_id: input.clubOptIn && existingMember ? existingMember.id : null,
       points_awarded: 0,
       client_ip: input.clientIp || null,
       status_token: statusToken
@@ -362,27 +374,10 @@ export async function transitionStaffOrder(input: {
     );
   }
 
-  let resolvedMemberId: string | null = current.club_member_id;
-  let autoEnrolled = false;
-
-  if (input.nextStatus === 'completed' && !resolvedMemberId && current.club_opt_in) {
-    const existingMember = await findMemberByPhone(current.customer_phone_e164);
-    if (existingMember) {
-      resolvedMemberId = existingMember.id;
-    } else {
-      const enrolled = await createMemberWithWelcome({
-        fullName: current.customer_name,
-        phoneE164: current.customer_phone_e164,
-        branchId: current.branch_id
-      });
-      resolvedMemberId = enrolled.member.id;
-      autoEnrolled = !enrolled.isExisting;
-    }
-  }
-
   const rpcRes = await supabaseRest<{
     order: MoOrderRecord;
     club: { member: MoClubMember } | null;
+    auto_enrolled?: boolean;
   }>('rpc/mo_order_transition', {
     method: 'POST',
     body: JSON.stringify({
@@ -392,26 +387,83 @@ export async function transitionStaffOrder(input: {
       p_staff_name: input.staffName,
       p_branch_scope: input.branchScope,
       p_rejection_reason: input.rejectionReason || null,
-      p_club_member_id: resolvedMemberId
+      p_club_member_id: current.club_opt_in ? current.club_member_id : null
     })
   });
+
+  let finalOrder = rpcRes.order;
+  let clubResultMember: MoClubMember | null = rpcRes.club?.member || null;
+  let autoEnrolled = Boolean(rpcRes.auto_enrolled);
+
+  // Pre-003 fallback: only enroll AFTER mo_order_transition succeeds (prevents orphaned accounts on 409/403)
+  if (
+    typeof rpcRes.auto_enrolled === 'undefined' &&
+    input.nextStatus === 'completed' &&
+    finalOrder.points_awarded === 0 &&
+    finalOrder.club_opt_in
+  ) {
+    const enrolled = await createMemberWithWelcome({
+      fullName: finalOrder.customer_name,
+      phoneE164: finalOrder.customer_phone_e164,
+      branchId: finalOrder.branch_id
+    });
+    autoEnrolled = !enrolled.isExisting;
+
+    const txRes = await applyMemberTransaction({
+      memberId: enrolled.member.id,
+      txType: 'earn',
+      pointsDelta: finalOrder.total_dzd,
+      amountDzd: finalOrder.total_dzd,
+      branchId: finalOrder.branch_id,
+      note: `Commande livrée ${finalOrder.order_code}`,
+      staffId: input.staffId,
+      staffName: input.staffName,
+      orderId: finalOrder.id,
+      idempotencyKey: `order_complete:${finalOrder.id}`
+    });
+    clubResultMember = txRes.member;
+
+    try {
+      const patched = await supabaseRest<MoOrderRecord[]>(
+        `mo_orders?id=eq.${encodeURIComponent(finalOrder.id)}`,
+        {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({
+            club_member_id: txRes.member.id,
+            points_awarded: finalOrder.total_dzd,
+            updated_at: new Date().toISOString()
+          })
+        }
+      );
+      if (patched[0]) finalOrder = patched[0];
+    } catch {
+      finalOrder = {
+        ...finalOrder,
+        club_member_id: txRes.member.id,
+        points_awarded: finalOrder.total_dzd
+      };
+    }
+  }
 
   let walletSync: { synced: boolean; reason?: string } | null = null;
   let clubMember: StaffOrderView['clubMember'] = null;
 
-  if (rpcRes.club?.member) {
+  if (clubResultMember) {
     clubMember = {
-      member_code: rpcRes.club.member.member_code,
-      points_balance: rpcRes.club.member.points_balance,
-      visits_count: rpcRes.club.member.visits_count
+      member_code: clubResultMember.member_code,
+      points_balance: clubResultMember.points_balance,
+      visits_count: clubResultMember.visits_count
     };
-    walletSync = await syncGoogleWalletPoints(rpcRes.club.member);
-  } else if (rpcRes.order.club_member_id) {
+    if (!autoEnrolled && clubResultMember.google_wallet_object_id) {
+      walletSync = await syncGoogleWalletPoints(clubResultMember);
+    }
+  } else if (finalOrder.club_member_id) {
     const members = await supabaseRest<
       Array<Pick<MoClubMember, 'member_code' | 'points_balance' | 'visits_count'>>
     >(
       `mo_club_members?id=eq.${encodeURIComponent(
-        rpcRes.order.club_member_id
+        finalOrder.club_member_id
       )}&select=member_code,points_balance,visits_count&limit=1`
     );
     if (members[0]) {
@@ -419,12 +471,34 @@ export async function transitionStaffOrder(input: {
     }
   }
 
-  const { status_token: _omitToken, client_ip: _omitIp, ...cleanOrder } = rpcRes.order;
+  const { status_token: _omitToken, client_ip: _omitIp, ...cleanOrder } = finalOrder;
   return {
     order: { ...cleanOrder, clubMember },
     walletSync,
     autoEnrolled
   };
+}
+
+export async function findRecentCompletedDeliveryOrder(
+  phoneE164: string,
+  hours = 3
+): Promise<Pick<MoOrderRecord, 'id' | 'order_code' | 'total_dzd' | 'points_awarded' | 'completed_at' | 'branch_id'> | null> {
+  const cutoffIso = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+  const rows = await supabaseRest<
+    Array<
+      Pick<
+        MoOrderRecord,
+        'id' | 'order_code' | 'total_dzd' | 'points_awarded' | 'completed_at' | 'branch_id'
+      >
+    >
+  >(
+    `mo_orders?customer_phone_e164=eq.${encodeURIComponent(
+      phoneE164
+    )}&status=eq.completed&completed_at=gte.${encodeURIComponent(
+      cutoffIso
+    )}&select=id,order_code,total_dzd,points_awarded,completed_at,branch_id&order=completed_at.desc&limit=1`
+  );
+  return rows[0] || null;
 }
 
 export async function findStaffUserByUsername(username: string): Promise<MoStaffUserRecord | null> {
@@ -475,5 +549,6 @@ export async function updateStaffUser(input: {
   if (!updated[0]) {
     throw new SupabaseAdminError('USER_NOT_FOUND', 'Utilisateur introuvable.', 404);
   }
+  invalidateStaffUserCache(input.userId);
   return updated[0];
 }

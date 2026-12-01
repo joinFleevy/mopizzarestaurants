@@ -2,10 +2,23 @@ import type { APIRoute } from 'astro';
 import { SupabaseAdminError } from '../../../../lib/supabaseAdmin';
 import { findStaffUserByUsername } from '../../../../lib/ordersAdmin';
 import { buildSessionCookie, verifyPassword } from '../../../../lib/staffAuth';
+import { checkMemoryRateLimit, getClientIp } from '../../../../lib/rateLimit';
 
 export const prerender = false;
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, clientAddress }) => {
+  const clientIp = getClientIp(request, clientAddress);
+  const ipLimit = checkMemoryRateLimit('admin_login_ip', clientIp, 12, 15 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return new Response(
+      JSON.stringify({
+        error: `Trop de tentatives. Réessayez dans ${ipLimit.retryAfterSec}s.`,
+        code: 'RATE_LIMITED'
+      }),
+      { status: 429, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+
   let body: { username?: unknown; password?: unknown };
   try {
     body = (await request.json()) as { username?: unknown; password?: unknown };
@@ -26,6 +39,22 @@ export const POST: APIRoute = async ({ request }) => {
     );
   }
 
+  const userLimit = checkMemoryRateLimit(
+    'admin_login_user',
+    `${clientIp}:${username}`,
+    8,
+    15 * 60 * 1000
+  );
+  if (!userLimit.allowed) {
+    return new Response(
+      JSON.stringify({
+        error: `Trop de tentatives pour ce compte. Réessayez dans ${userLimit.retryAfterSec}s.`,
+        code: 'RATE_LIMITED'
+      }),
+      { status: 429, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+
   try {
     const user = await findStaffUserByUsername(username);
     if (!user || !user.is_active || !verifyPassword(password, user.password_hash)) {
@@ -40,7 +69,8 @@ export const POST: APIRoute = async ({ request }) => {
       username: user.username,
       displayName: user.display_name,
       role: user.role,
-      branchId: user.branch_id
+      branchId: user.branch_id,
+      userUpdatedAt: user.updated_at
     };
 
     const cookie = buildSessionCookie(sessionPayload, request);

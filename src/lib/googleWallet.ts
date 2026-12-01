@@ -1,5 +1,6 @@
 import { createSign } from 'node:crypto';
 import { getServerEnv } from './env';
+import { LOYALTY_CONFIG } from './loyaltyConfig';
 import type { MoClubMember } from './supabaseAdmin';
 
 const PRODUCTION_SITE = 'https://mopizzarestaurants.vercel.app';
@@ -77,10 +78,10 @@ function buildLoyaltyClass(classId: string) {
     },
     heroImage: {
       sourceUri: {
-        uri: `${PRODUCTION_SITE}/images/og-image.jpg`
+        uri: `${PRODUCTION_SITE}/images/wallet-hero.jpg`
       },
       contentDescription: {
-        defaultValue: { language: 'fr', value: 'MO PIZZA' }
+        defaultValue: { language: 'fr', value: 'MO CLUB — MO PIZZA' }
       }
     },
     hexBackgroundColor: '#111111',
@@ -90,7 +91,20 @@ function buildLoyaltyClass(classId: string) {
 }
 
 function buildLoyaltyObject(classId: string, objectId: string, member: MoClubMember) {
-  const clampedGoal = Math.min(member.points_balance, 2000);
+  const balance = Number(member.points_balance || 0);
+  const secondaryLoyaltyPoints =
+    balance >= LOYALTY_CONFIG.vipRewardPts
+      ? { label: 'PIZZA VIP', balance: { string: 'PRÊTE !' } }
+      : balance >= LOYALTY_CONFIG.classicRewardPts
+      ? {
+          label: 'PIZZA VIP',
+          balance: { string: `${balance} / ${LOYALTY_CONFIG.vipRewardPts}` }
+        }
+      : {
+          label: 'PIZZA CLASSIQUE',
+          balance: { string: `${balance} / ${LOYALTY_CONFIG.classicRewardPts}` }
+        };
+
   return {
     id: objectId,
     classId,
@@ -105,20 +119,15 @@ function buildLoyaltyObject(classId: string, objectId: string, member: MoClubMem
     loyaltyPoints: {
       label: 'MO POINTS',
       balance: {
-        int: member.points_balance
+        int: balance
       }
     },
-    secondaryLoyaltyPoints: {
-      label: 'PIZZA GRATUITE',
-      balance: {
-        string: `${clampedGoal} / 2000`
-      }
-    },
+    secondaryLoyaltyPoints,
     textModulesData: [
       {
         id: 'rewards',
         header: 'RÉCOMPENSES MO CLUB',
-        body: '1 DA = 1 Point · 2 000 pts = Pizza Classique · 3 500 pts = Pizza VIP'
+        body: '1 DA = 1 Point · 8 000 pts = Pizza Classique · 14 000 pts = Pizza VIP (échange en agence)'
       },
       {
         id: 'branches',
@@ -142,13 +151,17 @@ export function buildGoogleWalletSaveUrl(member: MoClubMember): {
 
   const { classId, objectId } = getGoogleWalletIds(creds.issuerId, member.member_code);
   const nowSec = Math.floor(Date.now() / 1000);
+  const configuredSite = getServerEnv('PUBLIC_SITE_URL').trim().replace(/\/+$/, '');
+  const origins = Array.from(
+    new Set([PRODUCTION_SITE, configuredSite, 'http://localhost:4321'].filter(Boolean))
+  );
 
   const claims = {
     iss: creds.clientEmail,
     aud: 'google',
     typ: 'savetowallet',
     iat: nowSec,
-    origins: [PRODUCTION_SITE, 'http://localhost:4321'],
+    origins,
     payload: {
       loyaltyClasses: [buildLoyaltyClass(classId)],
       loyaltyObjects: [buildLoyaltyObject(classId, objectId, member)]

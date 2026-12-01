@@ -1,5 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { getServerEnv } from './env';
+import { LOYALTY_CONFIG } from './loyaltyConfig';
+import { getIdempotentResult, setIdempotentResult } from './rateLimit';
 
 export interface MoClubMember {
   id: string;
@@ -23,6 +25,10 @@ export interface MoClubTransaction {
   amount_dzd: number;
   branch_id: string;
   note: string | null;
+  staff_id?: string | null;
+  staff_name?: string | null;
+  order_id?: string | null;
+  idempotency_key?: string | null;
   created_at: string;
 }
 
@@ -39,10 +45,22 @@ export class SupabaseAdminError extends Error {
 }
 
 const VALID_BRANCHES = new Set(['oran', 'batna', 'kouba', 'sidiyahia', 'mostaganem']);
+const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+export function parseStrictBranchId(branchId?: string | null): string | null {
+  const cleaned = String(branchId || '').trim().toLowerCase();
+  return VALID_BRANCHES.has(cleaned) ? cleaned : null;
+}
 
 export function normalizeBranchId(branchId?: string | null): string {
-  const cleaned = String(branchId || '').trim().toLowerCase();
-  return VALID_BRANCHES.has(cleaned) ? cleaned : 'oran';
+  return parseStrictBranchId(branchId) || 'oran';
+}
+
+export function maskDzPhone(phoneE164: string): string {
+  const clean = String(phoneE164 || '').trim();
+  if (clean.length < 6) return '••••••';
+  const prefix = clean.startsWith('+213') ? '+213 ' : clean.slice(0, 3);
+  return `${prefix}•••••${clean.slice(-4)}`;
 }
 
 export function normalizeDzPhone(raw: string): string | null {
@@ -77,7 +95,11 @@ export function normalizeMemberCode(raw: string): string | null {
 }
 
 export function generateMemberCode(): string {
-  return `MO-${randomInt(100000, 1000000)}`;
+  let suffix = '';
+  for (let i = 0; i < 8; i += 1) {
+    suffix += CODE_ALPHABET[randomInt(0, CODE_ALPHABET.length)];
+  }
+  return `MO-${suffix}`;
 }
 
 export function getSupabaseConfig(): { url: string; secretKey: string } {
@@ -255,13 +277,43 @@ export async function createMemberWithWelcome(input: {
   phoneE164: string;
   branchId?: string;
 }): Promise<{ member: MoClubMember; transactions: MoClubTransaction[]; isExisting: boolean }> {
+  const preferredBranch = normalizeBranchId(input.branchId);
+  const welcomePts = LOYALTY_CONFIG.welcomeBonusPts;
+
+  try {
+    const rpcRes = await supabaseRest<{
+      is_existing: boolean;
+      member: MoClubMember;
+      transactions: MoClubTransaction[];
+    }>('rpc/mo_club_enroll_member', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_full_name: input.fullName.trim(),
+        p_phone_e164: input.phoneE164,
+        p_branch_id: preferredBranch,
+        p_member_code: generateMemberCode(),
+        p_welcome_pts: welcomePts
+      })
+    });
+    if (rpcRes?.member) {
+      return {
+        member: rpcRes.member,
+        transactions: Array.isArray(rpcRes.transactions) ? rpcRes.transactions : [],
+        isExisting: Boolean(rpcRes.is_existing)
+      };
+    }
+  } catch (err) {
+    if (!(err instanceof SupabaseAdminError && err.code === 'SCHEMA_NOT_READY')) {
+      throw err;
+    }
+  }
+
   const existing = await findMemberByPhone(input.phoneE164);
   if (existing) {
     const transactions = await getMemberTransactions(existing.id, 10);
     return { member: existing, transactions, isExisting: true };
   }
 
-  const preferredBranch = normalizeBranchId(input.branchId);
   let createdMember: MoClubMember | null = null;
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -277,8 +329,8 @@ export async function createMemberWithWelcome(input: {
           full_name: input.fullName.trim(),
           phone_e164: input.phoneE164,
           preferred_branch: preferredBranch,
-          points_balance: 150,
-          lifetime_points: 150,
+          points_balance: welcomePts,
+          lifetime_points: welcomePts,
           visits_count: 0
         })
       });
@@ -315,14 +367,14 @@ export async function createMemberWithWelcome(input: {
       body: JSON.stringify({
         member_id: createdMember.id,
         tx_type: 'welcome',
-        points_delta: 150,
+        points_delta: welcomePts,
         amount_dzd: 0,
         branch_id: preferredBranch,
-        note: 'Bonus de bienvenue MO CLUB (+150 pts)'
+        note: `Bonus de bienvenue MO CLUB (+${welcomePts} pts)`
       })
     });
   } catch {
-    // Member creation already succeeded; transaction log is best-effort if race occurred
+    // Member creation already succeeded; transaction log is best-effort pre-003
   }
 
   return {
@@ -339,8 +391,60 @@ export async function applyMemberTransaction(input: {
   amountDzd?: number;
   branchId?: string;
   note?: string | null;
-}): Promise<{ member: MoClubMember; transaction: MoClubTransaction }> {
-  return supabaseRest<{ member: MoClubMember; transaction: MoClubTransaction }>(
+  staffId?: string | null;
+  staffName?: string | null;
+  orderId?: string | null;
+  idempotencyKey?: string | null;
+}): Promise<{ member: MoClubMember; transaction: MoClubTransaction; duplicate?: boolean }> {
+  const cleanIdempotencyKey = input.idempotencyKey ? input.idempotencyKey.trim().slice(0, 80) : '';
+  if (cleanIdempotencyKey) {
+    const cached = getIdempotentResult<{
+      member: MoClubMember;
+      transaction: MoClubTransaction;
+      duplicate?: boolean;
+    }>(`tx:${cleanIdempotencyKey}`);
+    if (cached) {
+      return { ...cached, duplicate: true };
+    }
+  }
+
+  const branchId = normalizeBranchId(input.branchId);
+  try {
+    const res = await supabaseRest<{
+      member: MoClubMember;
+      transaction: MoClubTransaction;
+      duplicate?: boolean;
+    }>('rpc/mo_club_apply_tx_v2', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_member_id: input.memberId,
+        p_tx_type: input.txType,
+        p_points_delta: input.pointsDelta,
+        p_amount_dzd: input.amountDzd ?? 0,
+        p_branch_id: branchId,
+        p_note: input.note ?? null,
+        p_staff_id: input.staffId ?? null,
+        p_staff_name: input.staffName ?? null,
+        p_order_id: input.orderId ?? null,
+        p_idempotency_key: cleanIdempotencyKey || null
+      })
+    });
+    if (cleanIdempotencyKey) {
+      setIdempotentResult(`tx:${cleanIdempotencyKey}`, res);
+    }
+    return res;
+  } catch (err) {
+    if (!(err instanceof SupabaseAdminError && err.code === 'SCHEMA_NOT_READY')) {
+      throw err;
+    }
+  }
+
+  const fallbackNote =
+    input.txType === 'adjust' && input.staffName && input.note && !input.note.startsWith(`[${input.staffName}]`)
+      ? `[${input.staffName}] ${input.note}`
+      : input.note ?? null;
+
+  const fallbackRes = await supabaseRest<{ member: MoClubMember; transaction: MoClubTransaction }>(
     'rpc/mo_club_apply_tx',
     {
       method: 'POST',
@@ -349,11 +453,15 @@ export async function applyMemberTransaction(input: {
         p_tx_type: input.txType,
         p_points_delta: input.pointsDelta,
         p_amount_dzd: input.amountDzd ?? 0,
-        p_branch_id: normalizeBranchId(input.branchId),
-        p_note: input.note ?? null
+        p_branch_id: branchId,
+        p_note: fallbackNote
       })
     }
   );
+  if (cleanIdempotencyKey) {
+    setIdempotentResult(`tx:${cleanIdempotencyKey}`, fallbackRes);
+  }
+  return { ...fallbackRes, duplicate: false };
 }
 
 export async function updateMemberWalletObjectId(

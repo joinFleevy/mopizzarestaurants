@@ -2,15 +2,29 @@ import type { APIRoute } from 'astro';
 import {
   SupabaseAdminError,
   createMemberWithWelcome,
-  normalizeBranchId,
+  maskDzPhone,
   normalizeDzPhone,
+  parseStrictBranchId,
   updateMemberWalletObjectId
 } from '../../../lib/supabaseAdmin';
 import { buildGoogleWalletSaveUrl } from '../../../lib/googleWallet';
+import { checkMemoryRateLimit, getClientIp } from '../../../lib/rateLimit';
 
 export const prerender = false;
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, clientAddress }) => {
+  const clientIp = getClientIp(request, clientAddress);
+  const limit = checkMemoryRateLimit('club_enroll', clientIp, 10, 10 * 60_000);
+  if (!limit.allowed) {
+    return new Response(
+      JSON.stringify({
+        error: `Trop de tentatives. Réessayez dans ${limit.retryAfterSec}s.`,
+        code: 'RATE_LIMITED'
+      }),
+      { status: 429, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+    );
+  }
+
   let body: { fullName?: unknown; phone?: unknown; branchId?: unknown };
   try {
     body = (await request.json()) as {
@@ -27,9 +41,19 @@ export const POST: APIRoute = async ({ request }) => {
 
   const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
   const rawPhone = typeof body.phone === 'string' ? body.phone.trim() : '';
-  const branchId = normalizeBranchId(
-    typeof body.branchId === 'string' ? body.branchId : undefined
-  );
+  const rawBranch = typeof body.branchId === 'string' ? body.branchId.trim() : '';
+
+  let branchId = 'oran';
+  if (rawBranch) {
+    const strict = parseStrictBranchId(rawBranch);
+    if (!strict) {
+      return new Response(
+        JSON.stringify({ error: 'Agence sélectionnée invalide.', code: 'INVALID_BRANCH' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    branchId = strict;
+  }
 
   if (fullName.length < 2 || fullName.length > 60) {
     return new Response(
@@ -59,6 +83,17 @@ export const POST: APIRoute = async ({ request }) => {
       branchId
     });
 
+    if (isExisting) {
+      return new Response(
+        JSON.stringify({
+          error:
+            'Ce numéro possède déjà une carte MO CLUB. Retrouvez-la dans « Déjà inscrit ? » avec votre code membre (MO-...).',
+          code: 'ALREADY_ENROLLED'
+        }),
+        { status: 409, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+      );
+    }
+
     const wallet = buildGoogleWalletSaveUrl(member);
     if (wallet.objectId && member.google_wallet_object_id !== wallet.objectId) {
       updateMemberWalletObjectId(member.id, wallet.objectId).catch(() => {});
@@ -67,22 +102,25 @@ export const POST: APIRoute = async ({ request }) => {
 
     return new Response(
       JSON.stringify({
-        member,
+        member: {
+          ...member,
+          phone_e164: maskDzPhone(member.phone_e164)
+        },
         transactions,
-        isExisting,
+        isExisting: false,
         walletConfigured: wallet.configured,
         googleWalletUrl: wallet.saveUrl
       }),
       {
         status: 200,
-        headers: { 'Content-Type': 'application/json' }
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
       }
     );
   } catch (err) {
     if (err instanceof SupabaseAdminError) {
       return new Response(
         JSON.stringify({ error: err.message, code: err.code }),
-        { status: err.status, headers: { 'Content-Type': 'application/json' } }
+        { status: err.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
       );
     }
     return new Response(
@@ -90,7 +128,7 @@ export const POST: APIRoute = async ({ request }) => {
         error: err instanceof Error ? err.message : 'Server error while enrolling.',
         code: 'ENROLL_ERROR'
       }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
+      { status: 500, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
     );
   }
 };

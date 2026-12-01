@@ -1,12 +1,12 @@
 import type { APIRoute } from 'astro';
 import { SupabaseAdminError } from '../../../lib/supabaseAdmin';
-import { enforceBranchScope, getStaffSessionFromRequest } from '../../../lib/staffAuth';
+import { enforceBranchScope, requireActiveStaffSession } from '../../../lib/staffAuth';
 import { listStaffOrders } from '../../../lib/ordersAdmin';
 
 export const prerender = false;
 
 export const GET: APIRoute = async ({ request }) => {
-  const session = getStaffSessionFromRequest(request);
+  const session = await requireActiveStaffSession(request);
   if (!session) {
     return new Response(JSON.stringify({ error: 'Session expirée.', code: 'UNAUTHORIZED' }), {
       status: 401,

@@ -1,244 +1,196 @@
-import React, { useEffect, useRef, useState, useContext } from 'react';
-import { Phone, PhoneCall, Utensils, ArrowUpRight, Play, Pause } from 'lucide-react';
+import React, { useState, useEffect, useContext } from 'react';
+import { ArrowRight, ArrowLeft, Play, X } from 'lucide-react';
 import { LangContext } from './App.jsx';
 import { locales } from './locales.js';
-import branchesInfo from '../data/branches_info.json';
-import { useBranchStatus } from '../utils/businessHours.js';
 import { trackEvent } from '../utils/analytics.js';
 
-const ORDERED_BRANCH_IDS = ['oran', 'kouba', 'sidiyahia', 'batna', 'mostaganem'];
-
-export const Hero = ({ onOpenOrder, preferredBranchId, onQuickCallBranch }) => {
+export const Hero = ({ onOpenOrder }) => {
   const lang = useContext(LangContext);
-  const t = locales[lang].hero;
-  const locationLabels = locales[lang].locations || {};
-  const statusLabels = locales[lang].menu?.status || {};
+  const t = locales[lang]?.hero || locales.fr.hero;
   const isRtl = lang === 'ar';
-  const { isOpen } = useBranchStatus();
 
-  const videoRef = useRef(null);
-  const [saveDataMode, setSaveDataMode] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [isVideoOpen, setIsVideoOpen] = useState(false);
 
   useEffect(() => {
-    const conn =
-      typeof navigator !== 'undefined'
-        ? navigator.connection || navigator.mozConnection || navigator.webkitConnection
-        : null;
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const isConstrainedNetwork = Boolean(
-      conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g'
-    );
+    if (!isVideoOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setIsVideoOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isVideoOpen]);
 
-    if (isConstrainedNetwork || prefersReducedMotion) {
-      setSaveDataMode(true);
-      setIsPlaying(false);
-      if (videoRef.current) {
-        videoRef.current.pause();
-      }
-      return;
-    }
-
-    if (videoRef.current) {
-      videoRef.current.defaultMuted = true;
-      videoRef.current.muted = true;
-      videoRef.current
-        .play()
-        .then(() => setIsPlaying(true))
-        .catch(() => setIsPlaying(false));
-    }
-  }, []);
-
-  const toggleVideo = () => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    if (isPlaying && !video.paused) {
-      video.pause();
-      setIsPlaying(false);
-    } else {
-      setSaveDataMode(false);
-      setIsPlaying(true);
-      if (!video.getAttribute('src')) {
-        video.src = '/vids/hero_optimized.mp4';
-      }
-      video.defaultMuted = true;
-      video.muted = true;
-      video.play().catch(() => setIsPlaying(false));
-    }
-  };
-
-  const quickBranches = ORDERED_BRANCH_IDS.map((id) => branchesInfo.find((b) => b.id === id)).filter(Boolean);
-
-  const getBranchChipLabel = (b) => {
-    if (b.id === 'kouba' || b.id === 'sidiyahia') {
-      return locationLabels.subs?.[b.id] || b.name;
-    }
-    return locationLabels.cities?.[b.id] || b.city;
-  };
+  const DirectionalArrow = isRtl ? ArrowLeft : ArrowRight;
 
   return (
     <section
-      className="relative min-h-0 md:min-h-[82vh] flex flex-col md:flex-row items-center border-b-3 border-black overflow-hidden bg-[#FFFDF5]"
+      className="relative bg-[#FBFAF7] overflow-hidden"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      {/* Left Column: Bold Comic Typography & Direct Call Conversion */}
-      <div className="w-full md:w-7/12 px-4 pt-5 pb-4 sm:p-10 md:p-14 lg:p-20 flex flex-col justify-center z-10 relative">
-        {/* Crisp Live Status Sticker Badge */}
-        <div className="mo-fade-up mb-3.5 sm:mb-5 inline-flex items-center gap-2 self-start bg-mo-yellow text-black border-2 border-black px-3 sm:px-4 py-1.5 rounded-full max-w-full">
-          <span
-            className={`w-2.5 h-2.5 rounded-full border border-black shrink-0 ${isOpen ? 'bg-emerald-500' : 'bg-rose-500'}`}
-            aria-hidden="true"
-          />
-          <span className="text-[11px] sm:text-xs font-mono font-black uppercase tracking-wider text-black">
-            {isOpen ? (statusLabels.open || 'Ouvert') : (statusLabels.closed || 'Fermé')} • {t.openStatusBadge}
-          </span>
+      {/* Desktop Full-Bleed Studio Background Image + Directional Cream Mask */}
+      <div className="hidden md:block absolute inset-0 pointer-events-none">
+        <img
+          src="/images/hero-editorial.webp"
+          alt="MO PIZZA — Wood-fired artisan pizza on custom parchment"
+          width="1440"
+          height="810"
+          loading="eager"
+          fetchPriority="high"
+          className={`w-full h-full object-cover object-center ${isRtl ? '-scale-x-100' : ''}`}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background: isRtl
+              ? 'linear-gradient(270deg, #FBFAF7 0%, rgba(251,250,247,0.96) 34%, rgba(251,250,247,0.45) 58%, rgba(251,250,247,0) 80%)'
+              : 'linear-gradient(90deg, #FBFAF7 0%, rgba(251,250,247,0.96) 34%, rgba(251,250,247,0.45) 58%, rgba(251,250,247,0) 80%)'
+          }}
+        />
+      </div>
+
+      {/* Main Content Grid */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-6 md:py-20 lg:py-24 relative z-10 min-h-0 md:min-h-[620px] lg:min-h-[680px] flex flex-col justify-center">
+        <div className="max-w-xl">
+          <h1
+            className={`text-[2.65rem] sm:text-6xl lg:text-[4.75rem] font-black uppercase text-[#171411] ${
+              isRtl ? 'leading-[1.14] tracking-normal' : 'leading-[0.97] tracking-[-0.03em]'
+            }`}
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            <span className="mo-fade-up block">{t.line1 || t.title1}</span>
+            <span
+              className="mo-fade-up block text-[#C4490B] my-0.5"
+              style={{ animationDelay: '60ms' }}
+            >
+              {t.line2 || t.title2}
+            </span>
+            {t.line3 && (
+              <span className="mo-fade-up block" style={{ animationDelay: '120ms' }}>
+                {t.line3}
+              </span>
+            )}
+          </h1>
+
+          <p
+            className="mo-fade-up mt-5 sm:mt-6 text-base sm:text-[17px] md:text-lg text-[#3C372F] leading-relaxed max-w-md"
+            style={{ animationDelay: '160ms' }}
+          >
+            {t.subtitle}
+          </p>
+
+          <div
+            className="mo-fade-up mt-6 sm:mt-8 flex flex-wrap items-center gap-3"
+            style={{ animationDelay: '200ms' }}
+          >
+            <button
+              type="button"
+              data-hero-cta-call="true"
+              onClick={() => {
+                trackEvent('hero_cta_click', { target: 'order_modal' });
+                onOpenOrder();
+              }}
+              className="min-h-[48px] px-6 sm:px-7 py-3.5 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] text-white font-sans font-bold text-sm uppercase tracking-[0.08em] inline-flex items-center gap-2 transition-all hover:-translate-y-0.5 cursor-pointer"
+            >
+              <span>{t.ctaOrder || 'Commander'}</span>
+              <DirectionalArrow className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </button>
+
+            <a
+              href="#carte"
+              data-hero-cta-menu="true"
+              onClick={(e) => {
+                e.preventDefault();
+                trackEvent('hero_cta_click', { target: 'carte' });
+                document.getElementById('carte')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="min-h-[48px] px-6 sm:px-7 py-3.5 rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/16 font-sans font-bold text-sm uppercase tracking-[0.08em] inline-flex items-center transition-all hover:-translate-y-0.5 cursor-pointer"
+            >
+              <span>{t.ctaCarte || t.ctaMenu}</span>
+            </a>
+          </div>
         </div>
 
-        {/* Massive Headline */}
-        <h1 className="text-[3.35rem] sm:text-7xl md:text-8xl lg:text-[7.5rem] leading-[0.88] font-display uppercase tracking-tight mb-3 sm:mb-5 text-[#111111]">
-          <span className="mo-fade-up block" style={{ animationDelay: '60ms' }}>
-            {t.title1}
-          </span>
-          <span
-            className="mo-fade-up block text-mo-orange drop-shadow-[3px_3px_0px_#000]"
-            style={{ animationDelay: '120ms' }}
-          >
-            {t.title2}
-          </span>
-        </h1>
-
-        <p
-          className="mo-fade-up text-sm sm:text-lg md:text-xl font-medium text-[#222222] mb-5 sm:mb-8 max-w-xl leading-relaxed whitespace-pre-line"
-          style={{ animationDelay: '160ms' }}
-        >
-          {t.subtitle}
-        </p>
-
-        {/* Action CTAs: Side-by-side on mobile so oven video peeks above the fold */}
-        <div
-          className="mo-fade-up grid grid-cols-2 sm:flex sm:flex-row gap-2.5 sm:gap-4 items-stretch sm:items-center"
-          style={{ animationDelay: '200ms' }}
-        >
-          <a
-            href="#menu"
-            data-hero-cta-menu="true"
-            onClick={(e) => {
-              e.preventDefault();
-              trackEvent('hero_cta_click', { target: 'menu' });
-              document.getElementById('menu')?.scrollIntoView({ behavior: 'smooth' });
-            }}
-            className="inline-flex items-center justify-center gap-2 min-h-[52px] sm:min-h-[56px] bg-mo-orange text-black font-sans font-black text-xs sm:text-base md:text-lg px-3 sm:px-8 py-3 sm:py-4 rounded-2xl border-2 sm:border-3 border-black shadow-[3px_3px_0px_#000] sm:shadow-[4px_4px_0px_#000] uppercase tracking-wider hover:bg-mo-yellow hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_#000] transition-all active:scale-95 cursor-pointer whitespace-nowrap"
-          >
-            <Utensils className="w-4 h-4 sm:w-5 sm:h-5 text-black shrink-0" aria-hidden="true" />
-            <span>{t.ctaMenu}</span>
-          </a>
-
+        {/* Mobile Studio Food Image */}
+        <div className="md:hidden relative mt-7 rounded-2xl overflow-hidden border border-[#171411]/10 bg-[#FBFAF7]">
+          <img
+            src="/images/hero-editorial.webp"
+            alt="MO PIZZA — Wood-fired artisan pizza"
+            width="720"
+            height="405"
+            loading="eager"
+            className="w-full h-[220px] sm:h-[290px] object-cover object-right"
+          />
           <button
             type="button"
-            data-hero-cta-call="true"
+            data-hero-video-pill="true"
             onClick={() => {
-              trackEvent('hero_cta_click', { target: 'call_modal' });
-              onOpenOrder();
+              trackEvent('hero_video_open');
+              setIsVideoOpen(true);
             }}
-            className="inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[52px] sm:min-h-[56px] bg-white text-black border-2 sm:border-3 border-black font-sans font-black text-xs sm:text-base md:text-lg px-3 sm:px-7 py-3 sm:py-4 rounded-2xl shadow-[3px_3px_0px_#000] sm:shadow-[4px_4px_0px_#000] uppercase tracking-wider hover:bg-mo-yellow hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_#000] transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+            className="absolute bottom-3 end-3 min-h-[44px] px-3.5 py-2 rounded-full bg-white/95 backdrop-blur-sm border border-[#171411]/12 text-[#171411] font-sans text-[13px] sm:text-sm font-semibold inline-flex items-center gap-2 shadow-[0_6px_20px_rgba(23,20,17,0.14)] cursor-pointer active:scale-95"
           >
-            <PhoneCall className="w-4 h-4 sm:w-5 sm:h-5 text-mo-orange shrink-0" aria-hidden="true" />
-            <span>{t.ctaCall}</span>
-            <ArrowUpRight className="w-4 h-4 text-black hidden sm:inline shrink-0" aria-hidden="true" />
+            <span className="w-6 h-6 rounded-full bg-[#C4490B] text-white flex items-center justify-center shrink-0">
+              <Play className="w-3 h-3 fill-current ms-0.5" aria-hidden="true" />
+            </span>
+            <span>{t.videoPill || 'Voir la vidéo'}</span>
           </button>
-        </div>
-
-        {/* 1-Tap Quick-Call City Strip */}
-        <div
-          className="mo-fade-up mt-4 sm:mt-5"
-          style={{ animationDelay: '240ms' }}
-          data-hero-city-strip="true"
-        >
-          <span className="block text-[11px] font-mono font-bold uppercase tracking-wider text-black/70 mb-1.5">
-            {t.quickCallLabel}
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            {quickBranches.map((b) => {
-              const isPreferred = preferredBranchId === b.id;
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  data-hero-branch={b.id}
-                  onClick={() => {
-                    trackEvent('hero_city_quick_call', { branch: b.id });
-                    onQuickCallBranch?.(b.id);
-                  }}
-                  className={`min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-black font-mono text-xs uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95 ${
-                    isPreferred
-                      ? 'bg-mo-yellow text-black font-black'
-                      : 'bg-white text-black font-bold hover:bg-mo-yellow'
-                  }`}
-                >
-                  <Phone className="w-3.5 h-3.5 text-mo-orange shrink-0" aria-hidden="true" />
-                  <span>{isPreferred ? `★ ${getBranchChipLabel(b)}` : getBranchChipLabel(b)}</span>
-                </button>
-              );
-            })}
-          </div>
         </div>
       </div>
 
-      {/* Right Column: Video & Mascot Frame (peeks above the fold on mobile) */}
-      <div
-        data-hero-video-wrapper="true"
-        className="w-full md:w-5/12 h-[260px] sm:h-[400px] md:h-[560px] relative flex items-center justify-center px-4 pb-6 pt-0 md:p-6"
+      {/* Desktop Subtle Bottom-End Video Pill */}
+      <button
+        type="button"
+        data-hero-video-pill-desktop="true"
+        onClick={() => {
+          trackEvent('hero_video_open');
+          setIsVideoOpen(true);
+        }}
+        className="hidden md:inline-flex items-center gap-2.5 absolute bottom-6 end-8 z-20 min-h-[44px] ps-2.5 pe-4 py-2 rounded-full bg-white/95 hover:bg-white backdrop-blur-sm border border-[#171411]/12 text-[#171411] font-sans text-[13px] sm:text-sm font-semibold shadow-[0_8px_24px_rgba(23,20,17,0.12)] transition-all hover:-translate-y-0.5 cursor-pointer"
       >
-        <div className="relative w-full h-full rounded-3xl overflow-hidden border-3 border-black shadow-[6px_6px_0px_#000] bg-black">
-          <video
-            ref={videoRef}
-            src={saveDataMode && !isPlaying ? undefined : '/vids/hero_optimized.mp4'}
-            poster="/images/hero_poster.webp"
-            autoPlay={!saveDataMode}
-            loop
-            muted
-            playsInline
-            preload={saveDataMode && !isPlaying ? 'none' : 'metadata'}
-            className="absolute inset-0 w-full h-full object-cover object-[center_42%] opacity-90"
-          />
+        <span className="w-7 h-7 rounded-full bg-[#C4490B] text-white flex items-center justify-center shrink-0">
+          <Play className="w-3.5 h-3.5 fill-current ms-0.5" aria-hidden="true" />
+        </span>
+        <span>{t.videoPill || 'Voir la vidéo'}</span>
+      </button>
 
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
-
-          {/* Subtle Play / Pause Video Toggle */}
-          <button
-            type="button"
-            data-hero-video-toggle="true"
-            onClick={toggleVideo}
-            aria-label={isPlaying ? t.pauseVideo : t.playVideo}
-            title={isPlaying ? t.pauseVideo : t.playVideo}
-            className="absolute bottom-5 start-5 sm:bottom-6 sm:start-6 z-10 min-w-[44px] min-h-[44px] flex items-center justify-center bg-black/75 hover:bg-mo-yellow text-white hover:text-black border-2 border-black rounded-xl transition-colors cursor-pointer active:scale-95"
-          >
-            {isPlaying ? (
-              <Pause className="w-4 h-4" aria-hidden="true" />
-            ) : (
-              <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-            )}
-          </button>
-
-          {/* Floating Mascot Stamp */}
+      {/* On-Tap Oven Video Modal (Zero Idle Bandwidth Cost) */}
+      {isVideoOpen && (
+        <div
+          className="fixed inset-0 z-[130] flex items-center justify-center p-4"
+          dir={isRtl ? 'rtl' : 'ltr'}
+        >
           <div
-            data-hero-mascot="true"
-            className="absolute top-3 end-3 sm:top-4 sm:end-4 md:top-auto md:bottom-6 md:end-6 w-20 h-20 sm:w-28 sm:h-28 md:w-36 md:h-36 rounded-2xl bg-mo-orange border-3 border-black shadow-[4px_4px_0px_#000] flex items-center justify-center overflow-hidden rotate-2 hover:scale-105 hover:rotate-3 transition-transform duration-200"
+            onClick={() => setIsVideoOpen(false)}
+            className="mo-backdrop-in fixed inset-0 bg-[#15110D]/80 backdrop-blur-sm cursor-pointer"
+            aria-hidden="true"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.videoPill || 'MO PIZZA video'}
+            data-hero-video-modal="true"
+            className="mo-modal-up relative z-10 w-full max-w-md rounded-2xl bg-[#15110D] border border-white/15 overflow-hidden shadow-[0_28px_72px_rgba(0,0,0,0.45)]"
           >
-            <img
-              src="/logo.svg"
-              alt="Morad Oudia Official Logo"
-              className="w-full h-full object-cover"
-              loading="eager"
-              width="144"
-              height="144"
+            <button
+              type="button"
+              onClick={() => setIsVideoOpen(false)}
+              aria-label={t.videoClose || 'Close video'}
+              className="absolute top-3 end-3 z-20 w-11 h-11 rounded-full bg-[#15110D]/85 hover:bg-[#ED732D] text-white border border-white/20 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+            <video
+              src="/vids/hero_optimized.mp4"
+              poster="/images/hero_poster.webp"
+              controls
+              autoPlay
+              muted
+              playsInline
+              className="w-full max-h-[75vh] object-cover bg-black"
             />
           </div>
         </div>
-      </div>
+      )}
     </section>
   );
 };

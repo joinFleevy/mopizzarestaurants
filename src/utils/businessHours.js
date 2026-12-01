@@ -4,17 +4,18 @@ import { useState, useEffect } from 'react';
  * Business hours utility for MO PIZZA restaurants.
  * Branches are open 7 days a week: 11:30 AM to 01:00 AM (next morning) in Algeria Time (Africa/Algiers, UTC+1).
  */
-export function getBranchStatus() {
+export function getBranchStatus(now = new Date()) {
   try {
-    const now = new Date();
+    const targetDate = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
     const formatter = new Intl.DateTimeFormat('en-US', {
       timeZone: 'Africa/Algiers',
       hour12: false,
       hour: 'numeric',
       minute: 'numeric'
     });
-    const parts = formatter.formatToParts(now);
-    const hour = parseInt(parts.find((p) => p.type === 'hour')?.value || '0', 10);
+    const parts = formatter.formatToParts(targetDate);
+    const rawHour = parseInt(parts.find((p) => p.type === 'hour')?.value || '0', 10);
+    const hour = rawHour === 24 ? 0 : rawHour;
     const minute = parseInt(parts.find((p) => p.type === 'minute')?.value || '0', 10);
     const timeValue = hour + minute / 60;
 

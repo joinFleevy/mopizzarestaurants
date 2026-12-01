@@ -20,10 +20,12 @@ import {
   Crown,
   KeyRound,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Contact
 } from 'lucide-react';
 import branchesInfo from '../data/branches_info.json';
 import { StaffScanner } from './StaffScanner.jsx';
+import { AdminCustomersPanel } from './AdminCustomersPanel.jsx';
 
 const SOUND_PREF_KEY = 'mopizza_dispatch_sound';
 const FILTER_BRANCH_KEY = 'mopizza_dispatch_branch_filter';
@@ -68,8 +70,10 @@ export const AdminDashboard = () => {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   // Workspace tabs & filter state
-  const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'club' | 'team'
+  const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'club' | 'customers' | 'team'
   const [branchFilter, setBranchFilter] = useState('all');
+  const [customersRefreshNonce, setCustomersRefreshNonce] = useState(0);
+  const [isLoadingCustomers, setIsLoadingCustomers] = useState(false);
 
   // Orders & polling state
   const [orders, setOrders] = useState([]);
@@ -395,7 +399,17 @@ export const AdminDashboard = () => {
     }
     setUser(null);
     setOrders([]);
+    setActiveTab('orders');
     seenPendingIdsRef.current = new Set();
+  };
+
+  const handleBranchFilterChange = (nextBranch) => {
+    setBranchFilter(nextBranch);
+    try {
+      localStorage.setItem(FILTER_BRANCH_KEY, nextBranch);
+    } catch {
+      // Ignore storage error
+    }
   };
 
   const handleOrderAction = async (orderId, nextStatus, rejectionReason) => {
@@ -421,7 +435,9 @@ export const AdminDashboard = () => {
       if (nextStatus === 'completed') {
         const pts = data.order?.points_awarded || 0;
         const walletMsg = data.walletSync?.synced ? ' · Google Wallet synchronisé' : '';
-        const newCardMsg = data.autoEnrolled ? ' (nouvelle carte MO CLUB activée)' : '';
+        const newCardMsg = data.autoEnrolled
+          ? ' (+250 pts bienvenue · nouvelle carte MO CLUB activée)'
+          : '';
         setToastMsg(
           pts > 0
             ? `${data.order.order_code} terminée · +${pts.toLocaleString()} pts MO CLUB${newCardMsg}${walletMsg}`
@@ -708,7 +724,9 @@ export const AdminDashboard = () => {
               >
                 <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>
-                  Terminée / Payée (+{Number(order.total_dzd || 0).toLocaleString()} pts)
+                  {order.club_opt_in
+                    ? `Terminée / Payée (+${Number(order.total_dzd || 0).toLocaleString()} pts)`
+                    : 'Terminée / Payée'}
                 </span>
               </button>
 
@@ -846,7 +864,7 @@ export const AdminDashboard = () => {
                   Connexion Agence
                 </h2>
                 <p className="text-xs text-[#333333] font-medium mt-1">
-                  Identifiant : admin, oran, kouba, sidiyahia, batna ou mostaganem.
+                  Accès réservé aux équipes MO PIZZA.
                 </p>
               </div>
             </div>
@@ -867,7 +885,7 @@ export const AdminDashboard = () => {
                   autoComplete="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="oran / admin"
+                  placeholder="Votre identifiant"
                   className="w-full min-h-[48px] px-3.5 py-2.5 rounded-xl bg-[#FFFDF5] text-black placeholder:text-[#555555] border-2 border-black font-mono text-sm font-bold"
                 />
               </div>
@@ -949,6 +967,20 @@ export const AdminDashboard = () => {
                 <span>Caisse MO CLUB</span>
               </button>
 
+              <button
+                type="button"
+                data-admin-tab="customers"
+                onClick={() => setActiveTab('customers')}
+                className={`min-h-[44px] px-4 py-2 rounded-xl border-2 border-black font-sans font-black text-xs uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                  activeTab === 'customers'
+                    ? 'bg-mo-orange text-black shadow-[3px_3px_0px_#000]'
+                    : 'bg-white hover:bg-mo-yellow text-black'
+                }`}
+              >
+                <Contact className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Clients</span>
+              </button>
+
               {user.role === 'super_admin' && (
                 <button
                   type="button"
@@ -965,14 +997,22 @@ export const AdminDashboard = () => {
               )}
             </div>
 
-            {activeTab === 'orders' && (
+            {(activeTab === 'orders' || activeTab === 'customers') && (
               <button
                 type="button"
-                onClick={() => fetchOrders(true)}
+                onClick={() =>
+                  activeTab === 'orders'
+                    ? fetchOrders(true)
+                    : setCustomersRefreshNonce((n) => n + 1)
+                }
                 className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-mo-yellow text-black border-2 border-black font-mono text-xs font-black uppercase inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <RefreshCw
-                  className={`w-3.5 h-3.5 ${isLoadingOrders ? 'animate-spin' : ''}`}
+                  className={`w-3.5 h-3.5 ${
+                    (activeTab === 'orders' ? isLoadingOrders : isLoadingCustomers)
+                      ? 'animate-spin'
+                      : ''
+                  }`}
                   aria-hidden="true"
                 />
                 <span>Actualiser</span>
@@ -1007,14 +1047,7 @@ export const AdminDashboard = () => {
                 <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar pb-1">
                   <button
                     type="button"
-                    onClick={() => {
-                      setBranchFilter('all');
-                      try {
-                        localStorage.setItem(FILTER_BRANCH_KEY, 'all');
-                      } catch {
-                        // Ignore storage error
-                      }
-                    }}
+                    onClick={() => handleBranchFilterChange('all')}
                     className={`shrink-0 min-h-[44px] px-3.5 py-2 rounded-xl border-2 border-black font-mono text-xs font-black uppercase cursor-pointer transition-colors ${
                       branchFilter === 'all'
                         ? 'bg-black text-mo-yellow'
@@ -1027,14 +1060,7 @@ export const AdminDashboard = () => {
                     <button
                       key={b.id}
                       type="button"
-                      onClick={() => {
-                        setBranchFilter(b.id);
-                        try {
-                          localStorage.setItem(FILTER_BRANCH_KEY, b.id);
-                        } catch {
-                          // Ignore storage error
-                        }
-                      }}
+                      onClick={() => handleBranchFilterChange(b.id)}
                       className={`shrink-0 min-h-[44px] px-3.5 py-2 rounded-xl border-2 border-black font-mono text-xs font-black uppercase cursor-pointer transition-colors ${
                         branchFilter === b.id
                           ? 'bg-black text-mo-yellow'
@@ -1195,7 +1221,19 @@ export const AdminDashboard = () => {
             </div>
           )}
 
-          {/* TAB 3: SUPER-ADMIN TEAM MANAGEMENT (6 ACCOUNTS) */}
+          {/* TAB 3: UNIFIED CUSTOMERS DIRECTORY */}
+          {activeTab === 'customers' && (
+            <AdminCustomersPanel
+              user={user}
+              branchFilter={branchFilter}
+              onBranchFilterChange={handleBranchFilterChange}
+              refreshNonce={customersRefreshNonce}
+              onLoadingChange={setIsLoadingCustomers}
+              onSessionExpired={() => setUser(null)}
+            />
+          )}
+
+          {/* TAB 4: SUPER-ADMIN TEAM MANAGEMENT (6 ACCOUNTS) */}
           {activeTab === 'team' && user.role === 'super_admin' && (
             <section className="space-y-4">
               <h2 className="font-display uppercase text-3xl text-black">
