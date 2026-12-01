@@ -31,6 +31,29 @@ const ORDERED_MODAL_BRANCH_IDS = ['oran', 'kouba', 'sidiyahia', 'batna', 'mostag
 const PROFILE_STORAGE_KEY = 'mopizza_customer_profile';
 const ACTIVE_ORDER_STORAGE_KEY = 'mopizza_active_order';
 const CLUB_CODE_STORAGE_KEY = 'mopizza_club_code';
+const LIVE_ORDER_STATUSES = new Set(['pending', 'calling', 'accepted']);
+const TERMINAL_ORDER_STATUSES = new Set(['completed', 'rejected']);
+const ACTIVE_ORDER_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+
+export function isLiveActiveOrder(order, nowMs = Date.now()) {
+  if (!order || !order.orderCode || !order.statusToken) return false;
+  if (!LIVE_ORDER_STATUSES.has(order.status)) return false;
+  if (order.createdAt) {
+    const createdMs = Date.parse(order.createdAt);
+    if (Number.isFinite(createdMs) && nowMs - createdMs > ACTIVE_ORDER_MAX_AGE_MS) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function clearStoredActiveOrder() {
+  try {
+    localStorage.removeItem(ACTIVE_ORDER_STORAGE_KEY);
+  } catch {
+    // Ignore storage error
+  }
+}
 
 function haversineKm(lat1, lon1, lat2, lon2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
@@ -77,6 +100,8 @@ export const OrderModal = ({
   const closeBtnRef = useRef(null);
   const previousFocusRef = useRef(null);
   const wasOpenRef = useRef(false);
+  const isTrackerOpenRef = useRef(false);
+  isTrackerOpenRef.current = isOpen && step === 'tracker';
 
   const { cart, totalPrice, updateQuantity, clearCart, addToCart, getItemQuantity } = useCart();
   const t = locales[lang] || locales.fr;
@@ -116,6 +141,9 @@ export const OrderModal = ({
     : '';
 
   useEffect(() => {
+    let cancelled = false;
+    let verifyTarget = null;
+
     try {
       const savedProfile = localStorage.getItem(PROFILE_STORAGE_KEY);
       if (savedProfile) {
@@ -128,33 +156,100 @@ export const OrderModal = ({
       const savedOrder = localStorage.getItem(ACTIVE_ORDER_STORAGE_KEY);
       if (savedOrder) {
         const parsedOrder = JSON.parse(savedOrder);
-        if (parsedOrder?.orderCode && parsedOrder?.statusToken) {
+        if (isLiveActiveOrder(parsedOrder)) {
           setTrackedOrder(parsedOrder);
+          verifyTarget = parsedOrder;
+        } else {
+          clearStoredActiveOrder();
         }
       }
     } catch {
       // Ignore storage read errors
     }
+
+    if (verifyTarget) {
+      fetch(
+        `/api/orders/status?code=${encodeURIComponent(verifyTarget.orderCode)}&token=${encodeURIComponent(
+          verifyTarget.statusToken
+        )}`,
+        { cache: 'no-store' }
+      )
+        .then(async (res) => {
+          if (cancelled) return;
+          if (res.status === 404 || res.status === 403) {
+            clearStoredActiveOrder();
+            setTrackedOrder(null);
+            return;
+          }
+          if (!res.ok) return;
+          const data = await res.json();
+          if (cancelled) return;
+
+          if (data.clubMemberCode) {
+            try {
+              localStorage.setItem(CLUB_CODE_STORAGE_KEY, data.clubMemberCode);
+              window.dispatchEvent(
+                new CustomEvent('mo-club-updated', { detail: { code: data.clubMemberCode } })
+              );
+            } catch {
+              // Ignore storage error
+            }
+          }
+
+          const updated = { ...data, statusToken: verifyTarget.statusToken };
+          if (TERMINAL_ORDER_STATUSES.has(data.status) || !isLiveActiveOrder(updated)) {
+            clearStoredActiveOrder();
+            if (!isTrackerOpenRef.current) {
+              setTrackedOrder(null);
+            } else {
+              setTrackedOrder(updated);
+            }
+          } else {
+            setTrackedOrder(updated);
+            try {
+              localStorage.setItem(ACTIVE_ORDER_STORAGE_KEY, JSON.stringify(updated));
+            } catch {
+              // Ignore storage error
+            }
+          }
+        })
+        .catch(() => {
+          // Ignore transient network error during mount verification
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
     if (!isOpen) return;
+    setStep('form');
+    if (trackedOrder && !isLiveActiveOrder(trackedOrder)) {
+      setTrackedOrder(null);
+      clearStoredActiveOrder();
+    }
     if (preferredBranchId && branchesInfo.some((b) => b.id === preferredBranchId)) {
       setActiveBranchId(preferredBranchId);
     }
-    if (!selectedItem && cart.length === 0 && trackedOrder) {
-      setStep('tracker');
-    } else if (step === 'tracker' && hasOrderItems) {
-      setStep('form');
-    }
   }, [preferredBranchId, isOpen]);
+
+  useEffect(() => {
+    if (
+      step === 'tracker' &&
+      trackedOrder?.branchId &&
+      branchesInfo.some((b) => b.id === trackedOrder.branchId)
+    ) {
+      setActiveBranchId(trackedOrder.branchId);
+    }
+  }, [step, trackedOrder?.branchId]);
 
   useEffect(() => {
     if (!isOpen || step !== 'tracker' || !trackedOrder?.orderCode || !trackedOrder?.statusToken) {
       return;
     }
 
-    const terminalStatuses = new Set(['completed', 'rejected']);
     let stopped = false;
 
     const fetchStatus = async () => {
@@ -162,14 +257,27 @@ export const OrderModal = ({
         const res = await fetch(
           `/api/orders/status?code=${encodeURIComponent(trackedOrder.orderCode)}&token=${encodeURIComponent(
             trackedOrder.statusToken
-          )}`
+          )}`,
+          { cache: 'no-store' }
         );
-        if (!res.ok || stopped) return;
+        if (stopped) return;
+        if (res.status === 404 || res.status === 403) {
+          clearStoredActiveOrder();
+          setTrackedOrder(null);
+          setStep('form');
+          return;
+        }
+        if (!res.ok) return;
         const data = await res.json();
+        if (stopped) return;
         const updated = { ...data, statusToken: trackedOrder.statusToken };
         setTrackedOrder(updated);
         try {
-          localStorage.setItem(ACTIVE_ORDER_STORAGE_KEY, JSON.stringify(updated));
+          if (TERMINAL_ORDER_STATUSES.has(data.status)) {
+            clearStoredActiveOrder();
+          } else {
+            localStorage.setItem(ACTIVE_ORDER_STORAGE_KEY, JSON.stringify(updated));
+          }
           if (data.clubMemberCode) {
             localStorage.setItem(CLUB_CODE_STORAGE_KEY, data.clubMemberCode);
             window.dispatchEvent(
@@ -185,7 +293,7 @@ export const OrderModal = ({
     };
 
     fetchStatus();
-    if (terminalStatuses.has(trackedOrder.status)) return;
+    if (TERMINAL_ORDER_STATUSES.has(trackedOrder.status)) return;
 
     const timer = setInterval(fetchStatus, 5000);
     return () => {
@@ -222,7 +330,11 @@ export const OrderModal = ({
       document.body.style.overflow = '';
       setCopiedBranchId(null);
       setFormError('');
-      if (step === 'confirm') setStep('form');
+      setStep('form');
+      if (trackedOrder && !isLiveActiveOrder(trackedOrder)) {
+        setTrackedOrder(null);
+        clearStoredActiveOrder();
+      }
       if (branchCopyTimeoutRef.current) clearTimeout(branchCopyTimeoutRef.current);
     }
     return () => {
@@ -531,7 +643,7 @@ export const OrderModal = ({
                 ? selectedItem.name
                 : isCartMode
                 ? t.menu?.orderTray || 'Panier de Commande'
-                : t.menu?.title || 'MO PIZZA'}
+                : t.menu?.callToOrder || t.mobileBar?.order || 'Commander'}
             </h2>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
               <span
@@ -638,13 +750,24 @@ export const OrderModal = ({
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  onClick={handleStartNewOrder}
-                  className="w-full min-h-[44px] rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
-                >
-                  {flowT.trackerNewOrder}
-                </button>
+                {isLiveActiveOrder(trackedOrder) ? (
+                  <button
+                    type="button"
+                    data-tracker-back-btn="true"
+                    onClick={() => setStep('form')}
+                    className="w-full min-h-[44px] rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
+                  >
+                    {flowT.backToOrder || 'Retour'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleStartNewOrder}
+                    className="w-full min-h-[44px] rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
+                  >
+                    {flowT.trackerNewOrder}
+                  </button>
+                )}
               </div>
             </div>
           ) : step === 'confirm' && hasOrderItems ? (
@@ -846,22 +969,63 @@ export const OrderModal = ({
               )}
 
               {!hasOrderItems && (
-                <div className="text-center py-6 px-4 bg-white border border-[#171411]/10 rounded-xl">
-                  <ShoppingBag className="w-8 h-8 text-[#ED732D] mx-auto mb-2" aria-hidden="true" />
-                  <h3 className="font-bold uppercase text-base text-[#171411] mb-1">
-                    {t.menu?.emptyCart || 'Votre panier est vide'}
-                  </h3>
-                  <p className="text-sm text-[#625B51] max-w-xs mx-auto">
-                    {t.menu?.emptyCartSub || 'Appelez directement votre agence ci-dessous pour commander !'}
-                  </p>
-                  {trackedOrder && (
+                <div className="space-y-3">
+                  <div className="text-center py-6 px-4 bg-white border border-[#171411]/10 rounded-xl">
+                    <ShoppingBag className="w-8 h-8 text-[#ED732D] mx-auto mb-2" aria-hidden="true" />
+                    <h3 className="font-bold uppercase text-base text-[#171411] mb-1">
+                      {t.menu?.emptyCart || 'Votre panier est vide'}
+                    </h3>
+                    <p className="text-sm text-[#625B51] max-w-xs mx-auto">
+                      {t.menu?.emptyCartSub || 'Appelez directement votre agence ci-dessous pour commander !'}
+                    </p>
                     <button
                       type="button"
-                      onClick={() => setStep('tracker')}
-                      className="mt-3 min-h-[44px] px-4 py-2 rounded-[4px] bg-[#171411] text-white font-sans text-[13px] font-bold uppercase cursor-pointer"
+                      data-modal-browse-menu="true"
+                      onClick={() => {
+                        onClose?.();
+                        if (typeof window !== 'undefined') {
+                          window.requestAnimationFrame(() => {
+                            (
+                              document.getElementById('carte') || document.getElementById('menu')
+                            )?.scrollIntoView({ behavior: 'smooth' });
+                          });
+                        }
+                      }}
+                      className="mt-4 min-h-[44px] px-4 py-2 rounded-[4px] bg-[#15110D] hover:bg-[#C4490B] text-white font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
                     >
-                      {flowT.trackerTitle} #{trackedOrder.orderCode?.replace(/^MO-/, '')}
+                      {t.menu?.browseMenu || 'Voir le menu'}
                     </button>
+                  </div>
+
+                  {isLiveActiveOrder(trackedOrder) && (
+                    <div
+                      data-live-order-banner="true"
+                      className="rounded-xl bg-[#15110D] text-[#FBFAF7] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#F4BC2E]">
+                            {flowT.liveOrderBanner || 'Commande en cours'} · {trackedOrder.orderCode}
+                          </span>
+                        </div>
+                        <p className="text-xs text-white/80 mt-0.5 truncate">
+                          {flowT.statuses?.[trackedOrder.status] || trackedOrder.status}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        data-track-live-order="true"
+                        onClick={() => setStep('tracker')}
+                        className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] text-white font-sans text-[13px] font-bold uppercase tracking-wider shrink-0 cursor-pointer transition-colors"
+                      >
+                        {flowT.trackLiveOrder || 'Suivre en direct'}
+                      </button>
+                    </div>
                   )}
                 </div>
               )}
