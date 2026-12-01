@@ -18,8 +18,7 @@ import {
   Plus,
   Minus,
   Download,
-  Copy,
-  ShoppingBag
+  Copy
 } from 'lucide-react';
 import { LangContext } from './App.jsx';
 import { locales } from './locales.js';
@@ -345,13 +344,6 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
     img.src = qrDataUrl;
   };
 
-  const handleOrderAndEarn = () => {
-    trackEvent('club_order_earn_click', { code: member?.member_code });
-    (document.getElementById('carte') || document.getElementById('menu'))?.scrollIntoView({
-      behavior: 'smooth'
-    });
-  };
-
   const formatTxTitle = (tx) => {
     if (tx?.tx_type === 'welcome') {
       return clubT.txTypes?.welcome || tx.note || 'Bonus de bienvenue';
@@ -638,7 +630,7 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
               </div>
             </div>
           ) : (
-            /* Step 1 (Save Pass First) -> Step 2 (Order & Earn) */
+            /* Save Pass First Card */
             <div
               data-club-actions-card="true"
               className="bg-white text-[#171411] rounded-2xl border border-[#171411]/12 p-5 sm:p-6 shadow-[0_24px_60px_rgba(80,25,5,0.28)] space-y-5"
@@ -662,11 +654,11 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                 </h2>
               </div>
 
-              {/* STEP 1 (PRIMARY): Save to Google Wallet / Apple Wallet / QR First */}
+              {/* Save to Google Wallet / Apple Wallet / QR */}
               <div className="space-y-2.5">
-                <span className="block text-xs font-extrabold uppercase tracking-[0.1em] text-[#625B51]">
-                  {clubT.step1Label || '1 · Gardez votre carte sur votre téléphone'}
-                </span>
+                <p className="text-xs font-extrabold uppercase tracking-[0.1em] text-[#625B51]">
+                  {clubT.step1Label || 'Gardez votre carte sur votre téléphone'}
+                </p>
 
                 {googleWalletUrl ? (
                   <>
@@ -751,82 +743,6 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
                       <span>{clubT.appleWalletShort || 'Apple Wallet'}</span>
                     </button>
                   </>
-                )}
-              </div>
-
-              {/* STEP 2 (SECONDARY): Then Order & Earn Points */}
-              <div className="pt-4 border-t border-[#171411]/10 space-y-3">
-                <div className="space-y-1">
-                  <span className="block text-xs font-extrabold uppercase tracking-[0.1em] text-[#625B51]">
-                    {clubT.step2Label || '2 · Commandez et cumulez'}
-                  </span>
-                  <p className="text-sm text-[#4F483F] leading-snug">
-                    {clubT.earnSummary ||
-                      '1 DA = 1 pt en caisse ou en ligne · Pizza offerte dès 8 000 pts (Classique) ou 14 000 pts (VIP).'}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  data-club-order-cta="true"
-                  onClick={handleOrderAndEarn}
-                  className="w-full min-h-[48px] px-5 py-3 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] text-white font-sans font-bold text-sm uppercase tracking-[0.08em] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{clubT.orderEarnCta || 'Order & earn points'}</span>
-                  <ArrowIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                </button>
-              </div>
-
-              {/* Progressive Disclosure Activity Accordion */}
-              <div>
-                <button
-                  type="button"
-                  data-club-history-toggle="true"
-                  onClick={() => setIsHistoryOpen((v) => !v)}
-                  className="min-h-[44px] w-full flex items-center justify-between px-3.5 py-2 rounded-lg bg-[#FBFAF7] border border-[#171411]/12 hover:border-[#171411]/25 font-sans text-[13px] font-bold uppercase text-[#171411] cursor-pointer transition-colors"
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[#B8440A]" aria-hidden="true" />
-                    {clubT.recentActivity} ({transactions.length})
-                  </span>
-                  {isHistoryOpen ? (
-                    <Minus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  )}
-                </button>
-
-                {isHistoryOpen && (
-                  <div className="mt-2 rounded-xl border border-[#171411]/12 bg-white divide-y divide-[#171411]/8 max-h-48 overflow-y-auto px-3.5">
-                    {transactions.length === 0 ? (
-                      <p className="py-3 text-sm text-[#3C372F]">{clubT.noActivity}</p>
-                    ) : (
-                      transactions.map((tx) => (
-                        <div key={tx.id} className="py-2.5 flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <span className="font-sans text-sm font-semibold text-[#171411] block truncate">
-                              {formatTxTitle(tx)}
-                            </span>
-                            <span className="font-mono text-xs text-[#625B51]">
-                              {getBranchLabel(tx.branch_id)}
-                            </span>
-                          </div>
-                          <span
-                            dir="ltr"
-                            className={`font-mono text-sm font-bold shrink-0 ${
-                              tx.points_delta >= 0 ? 'text-emerald-700' : 'text-[#B8440A]'
-                            }`}
-                          >
-                            {tx.points_delta >= 0
-                              ? `+${tx.points_delta.toLocaleString(numLocale)}`
-                              : tx.points_delta.toLocaleString(numLocale)}{' '}
-                            pts
-                          </span>
-                        </div>
-                      ))
-                    )}
-                  </div>
                 )}
               </div>
             </div>
@@ -1015,27 +931,80 @@ export const ClubSection = ({ preferredBranchId, onSelectBranch }) => {
               </div>
 
               {member ? (
-                <div className="pt-3 border-t border-[#171411]/10 flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => fetchMemberByQuery(member.member_code, true)}
-                    disabled={isRefreshing}
-                    className="min-h-[44px] px-2 text-[13px] font-semibold text-[#4F483F] hover:text-[#171411] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <RefreshCw
-                      className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
-                      aria-hidden="true"
-                    />
-                    <span>{clubT.refreshBtn}</span>
-                  </button>
+                <div className="pt-3 border-t border-[#171411]/10 space-y-3">
+                  <div>
+                    <button
+                      type="button"
+                      data-club-history-toggle="true"
+                      onClick={() => setIsHistoryOpen((v) => !v)}
+                      className="min-h-[44px] w-full flex items-center justify-between px-3.5 py-2 rounded-lg bg-[#FBFAF7] border border-[#171411]/12 hover:border-[#171411]/25 font-sans text-[13px] font-bold uppercase text-[#171411] cursor-pointer transition-colors"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-[#B8440A]" aria-hidden="true" />
+                        {clubT.recentActivity} ({transactions.length})
+                      </span>
+                      {isHistoryOpen ? (
+                        <Minus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      )}
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={handleSwitchMember}
-                    className="min-h-[44px] px-2 text-[13px] font-semibold text-[#4F483F] hover:text-[#171411] underline underline-offset-4 cursor-pointer transition-colors"
-                  >
-                    {clubT.switchAccount}
-                  </button>
+                    {isHistoryOpen && (
+                      <div className="mt-2 rounded-xl border border-[#171411]/12 bg-white divide-y divide-[#171411]/8 max-h-48 overflow-y-auto px-3.5">
+                        {transactions.length === 0 ? (
+                          <p className="py-3 text-sm text-[#3C372F]">{clubT.noActivity}</p>
+                        ) : (
+                          transactions.map((tx) => (
+                            <div key={tx.id} className="py-2.5 flex items-center justify-between gap-3">
+                              <div className="min-w-0">
+                                <span className="font-sans text-sm font-semibold text-[#171411] block truncate">
+                                  {formatTxTitle(tx)}
+                                </span>
+                                <span className="font-mono text-xs text-[#625B51]">
+                                  {getBranchLabel(tx.branch_id)}
+                                </span>
+                              </div>
+                              <span
+                                dir="ltr"
+                                className={`font-mono text-sm font-bold shrink-0 ${
+                                  tx.points_delta >= 0 ? 'text-emerald-700' : 'text-[#B8440A]'
+                                }`}
+                              >
+                                {tx.points_delta >= 0
+                                  ? `+${tx.points_delta.toLocaleString(numLocale)}`
+                                  : tx.points_delta.toLocaleString(numLocale)}{' '}
+                                pts
+                              </span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => fetchMemberByQuery(member.member_code, true)}
+                      disabled={isRefreshing}
+                      className="min-h-[44px] px-2 text-[13px] font-semibold text-[#4F483F] hover:text-[#171411] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span>{clubT.refreshBtn}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleSwitchMember}
+                      className="min-h-[44px] px-2 text-[13px] font-semibold text-[#4F483F] hover:text-[#171411] underline underline-offset-4 cursor-pointer transition-colors"
+                    >
+                      {clubT.switchAccount}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm text-[#4F483F]">
