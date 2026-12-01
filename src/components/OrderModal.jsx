@@ -87,6 +87,7 @@ export const OrderModal = ({
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
   const [customerNote, setCustomerNote] = useState('');
+  const [showNoteField, setShowNoteField] = useState(false);
   const [clubOptIn, setClubOptIn] = useState(true);
   const [step, setStep] = useState('form');
   const [formError, setFormError] = useState('');
@@ -331,6 +332,7 @@ export const OrderModal = ({
       setCopiedBranchId(null);
       setFormError('');
       setStep('form');
+      if (!customerNote.trim()) setShowNoteField(false);
       if (trackedOrder && !isLiveActiveOrder(trackedOrder)) {
         setTrackedOrder(null);
         clearStoredActiveOrder();
@@ -610,6 +612,46 @@ export const OrderModal = ({
     </div>
   );
 
+  const renderBranchTabs = () => (
+    <div className="relative">
+      <div
+        className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1 pe-7 sm:pe-0"
+        data-modal-city-tabs="true"
+      >
+        {branches.map((branch) => {
+          const isActive = branch.id === activeBranch.id;
+          const isPref = branch.id === preferredBranchId;
+          return (
+            <button
+              key={branch.id}
+              type="button"
+              data-modal-city-tab={branch.id}
+              aria-pressed={isActive}
+              onClick={() => {
+                setActiveBranchId(branch.id);
+                onSelectBranch?.(branch.id);
+              }}
+              className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-[4px] border text-xs sm:text-[13px] uppercase font-bold whitespace-nowrap inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                isActive
+                  ? 'bg-[#171411] text-white border-[#171411]'
+                  : 'bg-[#FBFAF7] text-[#171411] border-[#171411]/14 hover:bg-[#F1EEE7]'
+              }`}
+            >
+              {isPref && <Star className="w-3 h-3 fill-current text-[#F4BC2E] shrink-0" aria-hidden="true" />}
+              <span>{branch.tabLabel}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-y-0 end-0 w-7 sm:hidden ${
+          isRtl ? 'bg-gradient-to-r' : 'bg-gradient-to-l'
+        } from-white to-transparent`}
+      />
+    </div>
+  );
+
   const trackerBranch = branches.find((b) => b.id === trackedOrder?.branchId) || activeBranch;
 
   return (
@@ -630,7 +672,7 @@ export const OrderModal = ({
         aria-labelledby="modal-title"
       >
         {/* Top Header */}
-        <div className="shrink-0 px-5 sm:px-7 pt-5 pb-3.5 border-b border-[#171411]/10 bg-white flex items-start justify-between gap-4">
+        <div className="shrink-0 px-5 sm:px-7 py-3.5 border-b border-[#171411]/10 bg-white flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
             <h2
               id="modal-title"
@@ -658,7 +700,7 @@ export const OrderModal = ({
                 {isBranchOpen ? statusLabels.open || 'Ouvert' : statusLabels.closed || 'Fermé'}
               </span>
               <span className="text-xs font-mono text-[#625B51]">
-                {statusLabels.hours || 'Ouvert 7j/7 • 11h30 – 01h00'}
+                {statusLabels.hoursCompact || '11h30 – 01h00'}
               </span>
             </div>
           </div>
@@ -885,53 +927,53 @@ export const OrderModal = ({
                     </button>
                   </div>
 
-                  <div className="divide-y divide-[#171411]/8 max-h-48 overflow-y-auto rounded-xl bg-white border border-[#171411]/10 p-3">
+                  <div className="divide-y divide-[#171411]/8 rounded-xl bg-white border border-[#171411]/10 p-3">
                     {cart.map((entry) => {
-                      const lineTotal = (entry.item.priceNum || 0) * entry.quantity;
+                      const unitPrice = entry.item.priceNum || 0;
+                      const lineTotal = unitPrice * entry.quantity;
                       return (
                         <div key={entry.item.id} className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2.5">
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
                             <img
                               src={entry.item.image || '/images/menu/margarita.webp'}
                               alt={entry.item.name}
                               className="w-10 h-10 rounded-lg object-cover shrink-0 bg-[#F7F4EE]"
                             />
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <h3 className="font-bold uppercase text-sm text-[#171411] truncate">
                                 {entry.item.name}
                               </h3>
-                              <div className="font-mono text-xs font-semibold text-[#B8440A]" dir="ltr">
-                                {entry.item.price}
+                              <div className="font-mono text-xs font-bold text-[#B8440A] tabular-nums" dir="ltr">
+                                {lineTotal.toLocaleString(numLocale)} DA
+                                {entry.quantity > 1 && (
+                                  <span className="text-[#625B51] font-medium ms-1.5">
+                                    ({entry.quantity} × {unitPrice.toLocaleString(numLocale)})
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
-                            <div className="flex items-center bg-[#FBFAF7] border border-[#171411]/12 rounded-[4px]">
-                              <button
-                                type="button"
-                                onClick={() => updateQuantity(entry.item.id, -1)}
-                                className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-[#171411] hover:bg-[#F1EEE7] cursor-pointer transition-colors"
-                                aria-label="Decrease"
-                              >
-                                <Minus className="w-3.5 h-3.5" />
-                              </button>
-                              <span className="font-mono font-bold text-sm px-1.5 text-[#171411]">
-                                {entry.quantity}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => updateQuantity(entry.item.id, 1)}
-                                className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-[#171411] hover:bg-[#F1EEE7] cursor-pointer transition-colors"
-                                aria-label="Increase"
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-
-                            <span className="font-mono font-bold text-sm sm:text-[15px] text-[#171411] w-20 text-end tabular-nums" dir="ltr">
-                              {lineTotal.toLocaleString(numLocale)} DA
+                          <div className="flex items-center bg-[#FBFAF7] border border-[#171411]/12 rounded-[4px] shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => updateQuantity(entry.item.id, -1)}
+                              className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-[#171411] hover:bg-[#F1EEE7] cursor-pointer transition-colors"
+                              aria-label="Decrease"
+                            >
+                              <Minus className="w-3.5 h-3.5" />
+                            </button>
+                            <span className="font-mono font-bold text-sm px-1.5 text-[#171411] tabular-nums">
+                              {entry.quantity}
                             </span>
+                            <button
+                              type="button"
+                              onClick={() => updateQuantity(entry.item.id, 1)}
+                              className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-[#171411] hover:bg-[#F1EEE7] cursor-pointer transition-colors"
+                              aria-label="Increase"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
                           </div>
                         </div>
                       );
@@ -1035,7 +1077,7 @@ export const OrderModal = ({
                   data-order-delivery-form="true"
                   className="rounded-xl bg-white border border-[#171411]/10 p-4 space-y-3"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-wider text-[#171411]">
                       <MapPin className="w-4 h-4 text-[#B8440A] shrink-0" aria-hidden="true" />
                       <span>{flowT.sectionTitle}</span>
@@ -1046,12 +1088,14 @@ export const OrderModal = ({
                       data-order-locate="true"
                       onClick={handleAutoLocate}
                       disabled={isLocating}
-                      className="min-h-[44px] px-3 py-1.5 rounded-[4px] bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="min-h-[44px] px-3 py-1.5 rounded-[4px] bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                     >
                       <Navigation className="w-3.5 h-3.5 text-[#B8440A] shrink-0" aria-hidden="true" />
                       <span>{isLocating ? flowT.locating : flowT.locateMe}</span>
                     </button>
                   </div>
+
+                  {renderBranchTabs()}
 
                   {locateNotice && (
                     <p className="text-[13px] font-medium text-[#3C372F] bg-[#F1EEE7] rounded-lg px-3 py-2">
@@ -1127,50 +1171,59 @@ export const OrderModal = ({
                     />
                   </div>
 
-                  <div>
-                    <label
-                      htmlFor="order-customer-note"
-                      className="block text-xs font-semibold uppercase tracking-wider text-[#625B51] mb-1"
+                  {!showNoteField && !customerNote ? (
+                    <button
+                      type="button"
+                      data-order-add-note="true"
+                      onClick={() => setShowNoteField(true)}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#625B51] hover:text-[#171411] cursor-pointer transition-colors"
                     >
-                      {flowT.noteLabel}
-                    </label>
-                    <input
-                      id="order-customer-note"
-                      type="text"
-                      maxLength={140}
-                      value={customerNote}
-                      onChange={(e) => setCustomerNote(e.target.value)}
-                      placeholder={flowT.notePlaceholder}
-                      className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/12 font-sans text-base sm:text-[15px] font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
-                    />
-                  </div>
+                      <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{flowT.addNoteBtn || flowT.noteLabel}</span>
+                    </button>
+                  ) : (
+                    <div>
+                      <label
+                        htmlFor="order-customer-note"
+                        className="block text-xs font-semibold uppercase tracking-wider text-[#625B51] mb-1"
+                      >
+                        {flowT.noteLabel}
+                      </label>
+                      <input
+                        id="order-customer-note"
+                        type="text"
+                        maxLength={140}
+                        value={customerNote}
+                        onChange={(e) => setCustomerNote(e.target.value)}
+                        placeholder={flowT.notePlaceholder}
+                        className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/12 font-sans text-base sm:text-[15px] font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
+                      />
+                    </div>
+                  )}
 
-                  <label className="flex items-center gap-2.5 min-h-[44px] cursor-pointer select-none pt-0.5">
+                  <label className="flex items-start gap-2.5 min-h-[44px] cursor-pointer select-none pt-0.5">
                     <input
                       type="checkbox"
                       checked={clubOptIn}
                       onChange={(e) => setClubOptIn(e.target.checked)}
-                      className="w-4 h-4 accent-[#C4490B] rounded cursor-pointer shrink-0"
+                      className="mt-1 w-4 h-4 accent-[#C4490B] rounded cursor-pointer shrink-0"
                     />
-                    <span className="text-[13px] font-semibold text-[#171411] leading-snug">
-                      {flowT.clubOptIn}
+                    <span className="block">
+                      <span className="block text-[13px] font-bold text-[#171411] leading-snug">
+                        {(flowT.clubOptInShort || 'Gagner +{pts} pts MO CLUB').replace(
+                          '{pts}',
+                          effectiveTotal.toLocaleString(numLocale)
+                        )}
+                      </span>
+                      <span className="block text-xs text-[#625B51] leading-snug mt-0.5">
+                        {flowT.clubOptInHint || flowT.clubInStoreRedeemNote}
+                      </span>
                     </span>
                   </label>
                 </div>
               )}
 
               {hasOrderItems && renderUpsellStrip()}
-
-              {isCartMode && (
-                <div className="flex items-center justify-between gap-3 px-4 py-3.5 bg-[#F1EEE7] rounded-xl border border-[#171411]/10">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#625B51]">
-                    {t.menu?.total || 'Total'}
-                  </span>
-                  <span className="text-xl font-mono font-bold text-[#171411] tabular-nums" dir="ltr">
-                    {totalPrice.toLocaleString(numLocale)} DA
-                  </span>
-                </div>
-              )}
             </>
           )}
         </div>
@@ -1181,42 +1234,7 @@ export const OrderModal = ({
             data-active-branch-card={activeBranch.id}
             className="shrink-0 px-5 sm:px-7 pt-3 pb-4 sm:pb-5 border-t border-[#171411]/10 bg-white"
           >
-            <div className="relative mb-2.5">
-              <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1 pe-7 sm:pe-0" data-modal-city-tabs="true">
-                {branches.map((branch) => {
-                  const isActive = branch.id === activeBranch.id;
-                  const isPref = branch.id === preferredBranchId;
-                  return (
-                    <button
-                      key={branch.id}
-                      type="button"
-                      data-modal-city-tab={branch.id}
-                      aria-pressed={isActive}
-                      onClick={() => {
-                        setActiveBranchId(branch.id);
-                        onSelectBranch?.(branch.id);
-                      }}
-                      className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-[4px] border text-xs sm:text-[13px] uppercase font-bold whitespace-nowrap inline-flex items-center gap-1 transition-colors cursor-pointer ${
-                        isActive
-                          ? 'bg-[#171411] text-white border-[#171411]'
-                          : 'bg-[#FBFAF7] text-[#171411] border-[#171411]/14 hover:bg-[#F1EEE7]'
-                      }`}
-                    >
-                      {isPref && <Star className="w-3 h-3 fill-current text-[#F4BC2E] shrink-0" aria-hidden="true" />}
-                      <span>{branch.tabLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div
-                aria-hidden="true"
-                className={`pointer-events-none absolute inset-y-0 end-0 w-7 sm:hidden ${
-                  isRtl ? 'bg-gradient-to-r' : 'bg-gradient-to-l'
-                } from-white to-transparent`}
-              />
-            </div>
-
-            {hasOrderItems && step === 'form' && (
+            {hasOrderItems && step === 'form' ? (
               <>
                 {!isBranchOpen ? (
                   <p
@@ -1244,80 +1262,100 @@ export const OrderModal = ({
                   data-modal-order-submit="true"
                   disabled={!canSubmitDelivery}
                   onClick={handleFirstClickOrder}
-                  className="w-full min-h-[48px] mb-2 inline-flex items-center justify-center gap-2 bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-50 disabled:cursor-not-allowed text-white font-sans font-bold px-4 py-3 rounded-[4px] text-sm uppercase tracking-[0.08em] transition-colors cursor-pointer"
+                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-50 disabled:cursor-not-allowed text-white font-sans font-bold px-4 py-3 rounded-[4px] text-sm uppercase tracking-[0.08em] transition-colors cursor-pointer"
                 >
                   <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
-                    {flowT.primaryOrderBtn} ({activeBranch.city}) —{' '}
+                    {flowT.primaryOrderBtn} — {activeBranch.tabLabel} ·{' '}
                     <bdi dir="ltr">{effectiveTotal.toLocaleString(numLocale)} DA</bdi>
                   </span>
                 </button>
+
+                <a
+                  href={`tel:${activeBranch.phone.replace(/\s+/g, '')}`}
+                  data-modal-primary-call="true"
+                  onClick={() => {
+                    onSelectBranch?.(activeBranch.id);
+                    trackEvent('branch_call', {
+                      branch: activeBranch.id,
+                      source: 'modal',
+                      cart_total: effectiveTotal
+                    });
+                  }}
+                  className="w-full min-h-[44px] mt-1 inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold text-[#3C372F] hover:text-[#B8440A] transition-colors"
+                >
+                  <Phone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {flowT.orCallPrefix} {activeBranch.tabLabel} ·{' '}
+                    <bdi dir="ltr" className="font-mono font-bold text-[#171411]">
+                      {activeBranch.phone}
+                    </bdi>
+                  </span>
+                </a>
+              </>
+            ) : (
+              <>
+                <div className="mb-2.5">{renderBranchTabs()}</div>
+
+                <a
+                  href={`tel:${activeBranch.phone.replace(/\s+/g, '')}`}
+                  data-modal-primary-call="true"
+                  onClick={() => {
+                    onSelectBranch?.(activeBranch.id);
+                    trackEvent('branch_call', {
+                      branch: activeBranch.id,
+                      source: 'modal',
+                      cart_total: effectiveTotal
+                    });
+                  }}
+                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 font-sans font-bold px-4 py-2.5 rounded-[4px] text-[13px] uppercase tracking-wider border border-transparent bg-[#C4490B] hover:bg-[#A83D08] text-white transition-colors"
+                >
+                  <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t.menu?.callBranchBtn || 'Appeler'} {activeBranch.tabLabel} —{' '}
+                    <bdi dir="ltr">{activeBranch.phone}</bdi>
+                  </span>
+                </a>
+
+                <div className="grid grid-cols-2 gap-2 mt-2">
+                  <button
+                    type="button"
+                    data-modal-copy-branch={activeBranch.id}
+                    onClick={() => handleCopyBranchPhone(activeBranch.id, activeBranch.phone)}
+                    className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 border rounded-[4px] font-sans text-[13px] font-semibold uppercase transition-colors cursor-pointer ${
+                      copiedBranchId === activeBranch.id
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                        : 'bg-[#FBFAF7] hover:bg-[#F1EEE7] border-[#171411]/12 text-[#171411]'
+                    }`}
+                  >
+                    {copiedBranchId === activeBranch.id ? (
+                      <Check className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="truncate">
+                      {copiedBranchId === activeBranch.id
+                        ? t.locations?.copiedPhone || 'Copié !'
+                        : t.locations?.copyPhone || 'Copier le numéro'}
+                    </span>
+                  </button>
+
+                  <a
+                    href={activeBranch.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      onSelectBranch?.(activeBranch.id);
+                      trackEvent('branch_directions', { branch: activeBranch.id, source: 'modal' });
+                    }}
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/12 rounded-[4px] font-sans text-[13px] font-semibold uppercase transition-colors"
+                  >
+                    <span>{t.menu?.directions || 'Itinéraire'}</span>
+                    <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  </a>
+                </div>
               </>
             )}
-
-            <a
-              href={`tel:${activeBranch.phone.replace(/\s+/g, '')}`}
-              data-modal-primary-call="true"
-              onClick={() => {
-                onSelectBranch?.(activeBranch.id);
-                trackEvent('branch_call', {
-                  branch: activeBranch.id,
-                  source: 'modal',
-                  cart_total: effectiveTotal
-                });
-              }}
-              className={`w-full min-h-[46px] inline-flex items-center justify-center gap-2 font-sans font-bold px-4 py-2.5 rounded-[4px] text-[13px] uppercase tracking-wider border transition-colors ${
-                hasOrderItems && step === 'form'
-                  ? 'bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border-[#171411]/15'
-                  : 'bg-[#C4490B] hover:bg-[#A83D08] text-white border-transparent'
-              }`}
-            >
-              <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>
-                {hasOrderItems && step === 'form'
-                  ? `${flowT.orCallPrefix} `
-                  : `${t.menu?.callBranchBtn || 'Appeler'} `}
-                {activeBranch.city} — <bdi dir="ltr">{activeBranch.phone}</bdi>
-              </span>
-            </a>
-
-            <div className="grid grid-cols-2 gap-2 mt-2">
-              <button
-                type="button"
-                data-modal-copy-branch={activeBranch.id}
-                onClick={() => handleCopyBranchPhone(activeBranch.id, activeBranch.phone)}
-                className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 border rounded-[4px] font-sans text-[13px] font-semibold uppercase transition-colors cursor-pointer ${
-                  copiedBranchId === activeBranch.id
-                    ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                    : 'bg-[#FBFAF7] hover:bg-[#F1EEE7] border-[#171411]/12 text-[#171411]'
-                }`}
-              >
-                {copiedBranchId === activeBranch.id ? (
-                  <Check className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
-                ) : (
-                  <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
-                )}
-                <span className="truncate">
-                  {copiedBranchId === activeBranch.id
-                    ? t.locations?.copiedPhone || 'Copié !'
-                    : t.locations?.copyPhone || 'Copier le numéro'}
-                </span>
-              </button>
-
-              <a
-                href={activeBranch.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  onSelectBranch?.(activeBranch.id);
-                  trackEvent('branch_directions', { branch: activeBranch.id, source: 'modal' });
-                }}
-                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/12 rounded-[4px] font-sans text-[13px] font-semibold uppercase transition-colors"
-              >
-                <span>{t.menu?.directions || 'Itinéraire'}</span>
-                <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-              </a>
-            </div>
           </div>
         )}
       </div>
