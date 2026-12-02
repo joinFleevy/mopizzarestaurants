@@ -205,6 +205,28 @@ body {
   }
 }
 
+@keyframes mo-launcher-in {
+  from {
+    opacity: 0.9;
+    transform: translate3d(0, 14px, 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes mo-launcher-beacon {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22, 1.38);
+  }
+}
+
 .mo-header-in {
   animation: mo-header-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -250,6 +272,14 @@ body {
   animation: mo-nudge-ring 1.15s cubic-bezier(0.16, 1, 0.3, 1) 2 both;
 }
 
+.mo-launcher-in {
+  animation: mo-launcher-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.mo-launcher-beacon {
+  animation: mo-launcher-beacon 2.6s cubic-bezier(0.16, 1, 0.3, 1) 2 both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -264,7 +294,9 @@ body {
   .mo-chat-highlight,
   .mo-nudge-pop,
   .mo-mascot-wiggle,
-  .mo-nudge-ring {
+  .mo-nudge-ring,
+  .mo-launcher-in,
+  .mo-launcher-beacon {
     animation: none !important;
     transition-duration: 0.01ms !important;
   }

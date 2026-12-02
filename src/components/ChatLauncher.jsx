@@ -75,14 +75,14 @@ export const ChatLauncher = ({
       timerId = setTimeout(revealNudge, delayMs);
     };
 
-    const alreadyScrolled = typeof window !== 'undefined' && window.scrollY > 260;
+    const alreadyScrolled = typeof window !== 'undefined' && window.scrollY > 120;
     accelerated = alreadyScrolled;
-    scheduleReveal(alreadyScrolled ? 2200 : 5500);
+    scheduleReveal(alreadyScrolled ? 900 : 1800);
 
     const handleScroll = () => {
-      if (!accelerated && window.scrollY > 260) {
+      if (!accelerated && window.scrollY > 120) {
         accelerated = true;
-        scheduleReveal(2200);
+        scheduleReveal(900);
       }
     };
 
@@ -142,7 +142,7 @@ export const ChatLauncher = ({
               data-chat-nudge="true"
               role="status"
               aria-live="polite"
-              className="mo-nudge-pop origin-bottom relative mb-3 w-[min(268px,calc(100vw-2rem))] rounded-2xl bg-white text-[#171411] border border-[#171411]/12 shadow-[0_18px_48px_rgba(23,20,17,0.18)] p-3.5 pe-10"
+              className="mo-nudge-pop origin-bottom relative mb-3 w-[min(268px,calc(100vw-2rem))] rounded-2xl bg-[#15110D] text-[#FBFAF7] border border-[#F4BC2E]/45 shadow-[0_20px_50px_rgba(23,20,17,0.34)] p-3.5 pe-10"
             >
               <button
                 type="button"
@@ -150,10 +150,10 @@ export const ChatLauncher = ({
                 onClick={() => handleOpen('nudge')}
                 className="w-full text-start cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#ED732D] rounded-lg"
               >
-                <span className="block font-sans font-extrabold text-[15px] leading-snug text-[#171411]">
+                <span className="block font-sans font-extrabold text-[15px] leading-snug text-white">
                   {activeNudgeTitle}
                 </span>
-                <span className="mt-0.5 inline-flex items-center gap-1 font-sans text-xs font-semibold text-[#B8440A]">
+                <span className="mt-1 inline-flex items-center gap-1 font-sans text-xs font-bold text-[#F4BC2E]">
                   <span>{chatT.nudgeSub}</span>
                   <ArrowIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 </span>
@@ -164,14 +164,14 @@ export const ChatLauncher = ({
                 data-chat-nudge-dismiss="true"
                 onClick={handleDismissNudge}
                 aria-label={chatT.dismissNudge || 'Dismiss message'}
-                className="absolute top-2 end-2 w-8 h-8 rounded-full hover:bg-[#F1EEE7] text-[#625B51] hover:text-[#171411] flex items-center justify-center cursor-pointer transition-colors"
+                className="absolute top-2 end-2 w-8 h-8 rounded-full hover:bg-white/10 text-white/75 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
 
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute -bottom-1.5 start-5 md:start-auto md:end-5 w-3 h-3 rotate-45 bg-white border-b border-r border-[#171411]/12"
+                className="pointer-events-none absolute -bottom-1.5 start-6 md:start-auto md:end-6 w-3 h-3 rotate-45 bg-[#15110D] border-b border-r border-[#F4BC2E]/45"
               />
             </div>
           )}
@@ -181,40 +181,56 @@ export const ChatLauncher = ({
             data-chat-launcher="true"
             onClick={() => handleOpen('launcher')}
             aria-label={chatT.launcher}
-            className="relative min-w-[54px] min-h-[54px] p-1.5 lg:pe-4 lg:ps-1.5 rounded-full bg-[#15110D] hover:bg-[#C4490B] text-[#FBFAF7] border border-white/15 shadow-[0_14px_36px_rgba(23,20,17,0.32)] flex items-center justify-center gap-2.5 transition-all cursor-pointer hover:-translate-y-0.5 active:scale-95"
+            className={`group mo-launcher-in relative min-h-[56px] sm:min-h-[62px] py-1.5 rounded-full bg-[#C4490B] hover:bg-[#15110D] text-white border-2 border-[#FBFAF7] shadow-[0_16px_38px_rgba(196,73,11,0.38),0_6px_16px_rgba(23,20,17,0.24)] flex items-center justify-center gap-2.5 sm:gap-3 transition-all duration-200 cursor-pointer hover:-translate-y-0.5 active:scale-95 ${
+              totalItems > 0 ? 'ps-2 pe-4 md:px-1.5 lg:ps-2 lg:pe-5' : 'ps-2 pe-4 sm:pe-5'
+            }`}
           >
             {nudgePulseKey > 0 && nudgeVisible && (
               <span
                 key={nudgePulseKey}
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#ED732D] mo-nudge-ring"
+                className="pointer-events-none absolute -inset-1 rounded-full border-2 border-[#F4BC2E] mo-launcher-beacon"
               />
             )}
 
             <span className="relative shrink-0">
               <span
                 key={`mascot-${nudgePulseKey}`}
-                className={`block w-10 h-10 rounded-full bg-[#ED732D] ring-1 ring-[#F4BC2E]/60 overflow-hidden${
+                className={`block w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#F4BC2E] ring-2 ring-[#FBFAF7] overflow-hidden${
                   nudgePulseKey > 0 && nudgeVisible ? ' mo-mascot-wiggle' : ''
                 }`}
               >
                 <img
                   src="/logo.svg"
                   alt=""
-                  width="40"
-                  height="40"
+                  width="48"
+                  height="48"
                   className="w-full h-full object-cover"
                   aria-hidden="true"
                 />
               </span>
-              <span
-                aria-hidden="true"
-                className="absolute -top-0.5 -end-0.5 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-[#15110D]"
-              />
+              <span aria-hidden="true" className="absolute -top-0.5 -end-0.5 flex h-3.5 w-3.5">
+                <span className="animate-ping motion-reduce:hidden absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
+                <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-400 ring-2 ring-[#C4490B] group-hover:ring-[#15110D] transition-colors" />
+              </span>
             </span>
 
-            <span className="hidden lg:inline font-sans font-bold text-[13px] uppercase tracking-wider whitespace-nowrap">
-              {chatT.launcher}
+            <span
+              className={`flex-col items-start text-start leading-none ${
+                totalItems > 0 ? 'flex md:hidden lg:flex' : 'flex'
+              }`}
+            >
+              <span
+                className="font-black text-[14px] sm:text-[15px] uppercase tracking-[0.04em] text-white whitespace-nowrap"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                {chatT.launcher}
+              </span>
+              {chatT.launcherSub && (
+                <span className="hidden sm:block mt-1 font-sans text-[11px] font-semibold tracking-wide text-[#FFF7ED] whitespace-nowrap">
+                  {chatT.launcherSub}
+                </span>
+              )}
             </span>
           </button>
         </div>

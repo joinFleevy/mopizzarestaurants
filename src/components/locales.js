@@ -207,7 +207,8 @@ export const locales = {
       copyright: "MO PIZZA • MORAD OUDIA'S OFFICIAL RESTAURANT • 100% بنة و 100% ضحك"
     },
     chat: {
-      launcher: "AI Assistant",
+      launcher: "Ask MO",
+      launcherSub: "Pizza picks · Voice",
       nudgeTitles: ["Are you hungry?", "Not sure what to pick?"],
       nudgeSub: "Tap to ask MO for a pizza pick",
       dismissNudge: "Dismiss message",
@@ -610,7 +611,8 @@ export const locales = {
       copyright: "MO PIZZA • المطعم الرسمي لمراد أودية • 100% بنة و 100% ضحك"
     },
     chat: {
-      launcher: "مساعد MO",
+      launcher: "اسأل MO",
+      launcherSub: "اقتراح بيتزا · صوتي",
       nudgeTitles: ["راك جيعان؟", "حاير واش تطلب؟"],
       nudgeSub: "اضغط وخلّي MO يقترحلك بيتزا بنينة",
       dismissNudge: "إغلاق الرسالة",
@@ -1013,7 +1015,8 @@ export const locales = {
       copyright: "MO PIZZA • LE RESTAURANT OFFICIEL DE MORAD OUDIA • 100% بنة و 100% ضحك"
     },
     chat: {
-      launcher: "Assistant IA",
+      launcher: "Demande à MO",
+      launcherSub: "Conseil · Vocal",
       nudgeTitles: ["T'as faim ?", "Tu hésites quoi prendre ?"],
       nudgeSub: "Demande à MO ta pizza idéale",
       dismissNudge: "Fermer le message",
