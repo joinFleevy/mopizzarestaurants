@@ -28,12 +28,14 @@ export const Header = ({ lang, setLang, onOpenOrder }) => {
     { href: '#signature', label: navT.signature || 'Signature' },
     { href: '#club', label: navT.club || 'MO CLUB' },
     { href: '#carte', label: navT.carte || 'La Carte' },
-    { href: '#locations', label: navT.branches || 'Agences' }
+    { href: '#locations', label: navT.branches || 'Agences' },
+    { href: '/franchise', label: navT.franchise || 'Franchise' }
   ];
 
   const handleNavClick = (e, href) => {
-    e.preventDefault();
     setMobileMenuOpen(false);
+    if (!href.startsWith('#')) return;
+    e.preventDefault();
     const id = href.replace(/^#/, '');
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
   };

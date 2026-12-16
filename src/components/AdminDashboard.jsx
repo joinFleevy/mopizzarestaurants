@@ -21,11 +21,14 @@ import {
   KeyRound,
   ChevronDown,
   ChevronUp,
-  Contact
+  Contact,
+  Building2
 } from 'lucide-react';
 import branchesInfo from '../data/branches_info.json';
 import { StaffScanner } from './StaffScanner.jsx';
 import { AdminCustomersPanel } from './AdminCustomersPanel.jsx';
+import { AdminFranchisesPanel } from './AdminFranchisesPanel.jsx';
+import { adminLocales } from './adminLocales.js';
 import {
   SOUND_PRESETS,
   DEFAULT_SOUND_PRESET,
@@ -79,9 +82,12 @@ export const AdminDashboard = () => {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   // Workspace tabs & filter state
-  const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'club' | 'customers' | 'team'
+  const [adminLang, setAdminLang] = useState('fr');
+  const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'club' | 'customers' | 'franchises' | 'team'
   const [branchFilter, setBranchFilter] = useState('all');
   const [customersRefreshNonce, setCustomersRefreshNonce] = useState(0);
+  const [franchisesRefreshNonce, setFranchisesRefreshNonce] = useState(0);
+  const [newFranchisesCount, setNewFranchisesCount] = useState(0);
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(false);
 
   // Orders & polling state
@@ -203,10 +209,21 @@ export const AdminDashboard = () => {
       }
       const savedBranchFilter = localStorage.getItem(FILTER_BRANCH_KEY);
       if (savedBranchFilter) setBranchFilter(savedBranchFilter);
+      const savedAdminLang = localStorage.getItem('mopizza_admin_lang');
+      if (savedAdminLang === 'ar' || savedAdminLang === 'fr') setAdminLang(savedAdminLang);
     } catch {
       // Ignore storage error
     }
   }, []);
+
+  const handleAdminLangChange = (nextLang) => {
+    setAdminLang(nextLang);
+    try {
+      localStorage.setItem('mopizza_admin_lang', nextLang);
+    } catch {
+      // Ignore storage error
+    }
+  };
 
   // Probe autoplay state on cookie auto-login without stealing a gesture
   useEffect(() => {
@@ -889,9 +906,11 @@ export const AdminDashboard = () => {
   }
 
   const activePresetMeta = getSoundPresetMeta(soundPreset);
+  const t = adminLocales[adminLang] || adminLocales.fr;
+  const isRtl = adminLang === 'ar';
 
   return (
-    <div className="min-h-screen bg-[#FBFAF7] text-[#171411] font-sans">
+    <div className="min-h-screen bg-[#FBFAF7] text-[#171411] font-sans" dir={isRtl ? 'rtl' : 'ltr'}>
       {/* Header Bar */}
       <header className="sticky top-0 z-40 bg-[#15110D] text-[#FBFAF7] border-b border-white/10 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -917,13 +936,38 @@ export const AdminDashboard = () => {
               MO PIZZA <span className="text-[#ED732D]">DISPATCH</span>
             </h1>
             <span className="block font-mono text-xs font-medium text-white/70 truncate mt-0.5">
-              {user ? `${user.displayName} (@${user.username})` : 'Portail Agences & HQ'}
+              {user ? `${user.displayName} (@${user.username})` : t.portalSub}
             </span>
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          {/* FR / AR Language Toggle for Branch Staff */}
+          <div
+            role="group"
+            aria-label="Admin language"
+            className="flex items-center rounded-[4px] border border-white/15 bg-white/10 p-0.5"
+          >
+            {['fr', 'ar'].map((code) => (
+              <button
+                key={code}
+                type="button"
+                data-admin-lang={code}
+                onClick={() => handleAdminLangChange(code)}
+                aria-pressed={adminLang === code}
+                className={`min-w-[38px] min-h-[38px] px-2 rounded-[3px] text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                  adminLang === code
+                    ? 'bg-[#ED732D] text-white'
+                    : 'text-white/75 hover:text-white'
+                }`}
+              >
+                {code.toUpperCase()}
+              </button>
+            ))}
+          </div>
+
         {user && (
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             <button
               type="button"
               data-sound-toggle="true"
@@ -940,7 +984,7 @@ export const AdminDashboard = () => {
               ) : (
                 <VolumeX className="w-4 h-4 shrink-0" aria-hidden="true" />
               )}
-              <span>{soundEnabled ? 'Son ON' : 'Son OFF'}</span>
+              <span>{soundEnabled ? t.soundOn : t.soundOff}</span>
             </button>
 
             <div ref={soundMenuRef} className="relative">
@@ -1066,7 +1110,7 @@ export const AdminDashboard = () => {
               className="min-h-[44px] px-3 py-2 rounded-[4px] bg-white/10 hover:bg-white/20 text-white border border-white/15 font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Bell className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="hidden lg:inline">Tester</span>
+              <span className="hidden lg:inline">{t.testBtn}</span>
             </button>
 
             {notifPermission === 'default' && (
@@ -1075,7 +1119,7 @@ export const AdminDashboard = () => {
                 onClick={handleRequestNotifications}
                 className="min-h-[44px] px-3 py-2 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] text-white font-sans text-[13px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
               >
-                Activer alertes PC
+                {t.enableAlerts}
               </button>
             )}
 
@@ -1085,10 +1129,11 @@ export const AdminDashboard = () => {
               className="min-h-[44px] px-3 py-2 rounded-[4px] bg-white/10 hover:bg-[#C4490B] text-white border border-white/15 font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Déconnexion</span>
+              <span className="hidden sm:inline">{t.logout}</span>
             </button>
-          </div>
+          </>
         )}
+        </div>
       </header>
 
       {!user ? (
@@ -1101,10 +1146,10 @@ export const AdminDashboard = () => {
               </div>
               <div>
                 <h2 className="font-display font-black uppercase text-2xl sm:text-3xl tracking-[-0.02em] text-[#171411] leading-none">
-                  Connexion Agence
+                  {t.loginTitle}
                 </h2>
                 <p className="text-sm text-[#4F483F] mt-1">
-                  Accès réservé aux équipes MO PIZZA.
+                  {t.loginSubtitle}
                 </p>
               </div>
             </div>
@@ -1115,7 +1160,7 @@ export const AdminDashboard = () => {
                   htmlFor="admin-username"
                   className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
                 >
-                  Identifiant
+                  {t.usernameLabel}
                 </label>
                 <input
                   id="admin-username"
@@ -1135,7 +1180,7 @@ export const AdminDashboard = () => {
                   htmlFor="admin-password"
                   className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
                 >
-                  Mot de passe
+                  {t.passwordLabel}
                 </label>
                 <input
                   id="admin-password"
@@ -1165,7 +1210,7 @@ export const AdminDashboard = () => {
                 disabled={isLoggingIn}
                 className="w-full min-h-[48px] rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-60 text-white font-sans font-bold text-sm uppercase tracking-[0.08em] cursor-pointer transition-colors"
               >
-                {isLoggingIn ? 'Connexion...' : 'Ouvrir le poste'}
+                {isLoggingIn ? t.loggingIn : t.loginBtn}
               </button>
             </form>
           </section>
@@ -1182,7 +1227,7 @@ export const AdminDashboard = () => {
               <div className="flex items-center gap-2.5 text-sm font-medium text-[#171411]">
                 <VolumeX className="w-4 h-4 text-[#C4490B] shrink-0" aria-hidden="true" />
                 <span>
-                  Son mis en pause par le navigateur — cliquez pour activer la sonnerie de caisse.
+                  {t.audioLockedBanner}
                 </span>
               </div>
               <button
@@ -1191,7 +1236,7 @@ export const AdminDashboard = () => {
                 onClick={handleUnlockAudio}
                 className="min-h-[44px] px-4 py-2 rounded-[4px] bg-[#15110D] hover:bg-[#C4490B] text-white font-sans text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
               >
-                Activer le son
+                {t.unlockAudioBtn}
               </button>
             </div>
           )}
@@ -1209,7 +1254,7 @@ export const AdminDashboard = () => {
                 }`}
               >
                 <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Commandes</span>
+                <span>{t.tabs.orders}</span>
                 {summary.pendingCount > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-[#C4490B] text-white font-mono text-xs font-bold">
                     {summary.pendingCount}
@@ -1227,7 +1272,7 @@ export const AdminDashboard = () => {
                 }`}
               >
                 <QrCode className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Caisse MO CLUB</span>
+                <span>{t.tabs.club}</span>
               </button>
 
               <button
@@ -1241,32 +1286,55 @@ export const AdminDashboard = () => {
                 }`}
               >
                 <Contact className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Clients</span>
+                <span>{t.tabs.customers}</span>
               </button>
 
               {user.role === 'super_admin' && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('team')}
-                  className={`min-h-[44px] px-4 py-2 rounded-[4px] font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
-                    activeTab === 'team'
-                      ? 'bg-[#15110D] text-white shadow-[0_4px_12px_rgba(23,20,17,0.14)]'
-                      : 'bg-white hover:bg-[#F1EEE7] text-[#3C372F] hover:text-[#171411] border border-[#171411]/12'
-                  }`}
-                >
-                  <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Équipe (6)</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    data-admin-tab="franchises"
+                    onClick={() => setActiveTab('franchises')}
+                    className={`min-h-[44px] px-4 py-2 rounded-[4px] font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                      activeTab === 'franchises'
+                        ? 'bg-[#15110D] text-white shadow-[0_4px_12px_rgba(23,20,17,0.14)]'
+                        : 'bg-white hover:bg-[#F1EEE7] text-[#3C372F] hover:text-[#171411] border border-[#171411]/12'
+                    }`}
+                  >
+                    <Building2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{t.tabs.franchises}</span>
+                    {newFranchisesCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#C4490B] text-white font-mono text-xs font-bold">
+                        {newFranchisesCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('team')}
+                    className={`min-h-[44px] px-4 py-2 rounded-[4px] font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                      activeTab === 'team'
+                        ? 'bg-[#15110D] text-white shadow-[0_4px_12px_rgba(23,20,17,0.14)]'
+                        : 'bg-white hover:bg-[#F1EEE7] text-[#3C372F] hover:text-[#171411] border border-[#171411]/12'
+                    }`}
+                  >
+                    <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{t.tabs.team}</span>
+                  </button>
+                </>
               )}
             </div>
 
-            {(activeTab === 'orders' || activeTab === 'customers') && (
+            {(activeTab === 'orders' || activeTab === 'customers' || activeTab === 'franchises') && (
               <button
                 type="button"
                 onClick={() =>
                   activeTab === 'orders'
                     ? fetchOrders(true)
-                    : setCustomersRefreshNonce((n) => n + 1)
+                    : activeTab === 'customers'
+                    ? setCustomersRefreshNonce((n) => n + 1)
+                    : setFranchisesRefreshNonce((n) => n + 1)
                 }
                 className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
@@ -1278,7 +1346,7 @@ export const AdminDashboard = () => {
                   }`}
                   aria-hidden="true"
                 />
-                <span>Actualiser</span>
+                <span>{t.refresh}</span>
               </button>
             )}
           </div>
@@ -1317,7 +1385,7 @@ export const AdminDashboard = () => {
                         : 'bg-white hover:bg-[#F1EEE7] text-[#3C372F] border border-[#171411]/12'
                     }`}
                   >
-                    Toutes (5)
+                    {t.allBranches}
                   </button>
                   {branchesInfo.map((b) => (
                     <button
@@ -1340,7 +1408,7 @@ export const AdminDashboard = () => {
               <div className="rounded-2xl border border-[#171411]/12 bg-white shadow-[0_4px_16px_rgba(23,20,17,0.04)] grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#171411]/10">
                 <div className="p-4">
                   <span className="block text-xs font-semibold uppercase tracking-wider text-[#625B51]">
-                    À appeler
+                    {t.kpi.pending}
                   </span>
                   <span className="font-display font-black text-3xl text-[#B8440A] tabular-nums" dir="ltr">
                     {summary.pendingCount}
@@ -1348,7 +1416,7 @@ export const AdminDashboard = () => {
                 </div>
                 <div className="p-4">
                   <span className="block text-xs font-semibold uppercase tracking-wider text-[#625B51]">
-                    Appel / Livraison
+                    {t.kpi.active}
                   </span>
                   <span className="font-display font-black text-3xl text-[#171411] tabular-nums" dir="ltr">
                     {summary.callingCount + summary.acceptedCount}
@@ -1356,7 +1424,7 @@ export const AdminDashboard = () => {
                 </div>
                 <div className="p-4">
                   <span className="block text-xs font-semibold uppercase tracking-wider text-[#625B51]">
-                    Terminées (24h)
+                    {t.kpi.completed}
                   </span>
                   <span className="font-display font-black text-3xl text-emerald-700 tabular-nums" dir="ltr">
                     {summary.completed24hCount}
@@ -1364,7 +1432,7 @@ export const AdminDashboard = () => {
                 </div>
                 <div className="p-4">
                   <span className="block text-xs font-semibold uppercase tracking-wider text-[#625B51]">
-                    Total (24h)
+                    {t.kpi.revenue}
                   </span>
                   <span className="font-display font-black text-3xl text-[#171411] tabular-nums" dir="ltr">
                     {Number(summary.revenue24hDzd || 0).toLocaleString('fr-FR')} DA
@@ -1376,13 +1444,13 @@ export const AdminDashboard = () => {
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="font-display font-black uppercase text-2xl sm:text-3xl tracking-[-0.02em] text-[#171411]">
-                    En attente d'appel ({pendingOrders.length})
+                    {t.queues.pendingTitle} ({pendingOrders.length})
                   </h2>
                 </div>
 
                 {pendingOrders.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[#171411]/20 bg-white px-5 py-8 text-center text-sm font-semibold text-[#4F483F]">
-                    Aucune commande en attente d'appel pour le moment.
+                    {t.queues.emptyPending}
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1396,7 +1464,7 @@ export const AdminDashboard = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   <section className="space-y-3">
                     <h2 className="font-display font-black uppercase text-2xl tracking-[-0.02em] text-[#171411]">
-                      Appel en cours ({callingOrders.length})
+                      {t.queues.callingTitle} ({callingOrders.length})
                     </h2>
                     {callingOrders.length === 0 ? (
                       <p className="text-sm text-[#4F483F]">Aucun appel en cours.</p>
@@ -1409,7 +1477,7 @@ export const AdminDashboard = () => {
 
                   <section className="space-y-3">
                     <h2 className="font-display font-black uppercase text-2xl tracking-[-0.02em] text-[#171411]">
-                      Acceptées / En livraison ({acceptedOrders.length})
+                      {t.queues.acceptedTitle} ({acceptedOrders.length})
                     </h2>
                     {acceptedOrders.length === 0 ? (
                       <p className="text-sm text-[#4F483F]">Aucune livraison en cours.</p>
@@ -1429,7 +1497,7 @@ export const AdminDashboard = () => {
                   onClick={() => setHistoryOpen((v) => !v)}
                   className="min-h-[44px] w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-white border border-[#171411]/12 font-sans text-[13px] font-bold uppercase tracking-wider text-[#171411] cursor-pointer hover:bg-[#F1EEE7] transition-colors"
                 >
-                  <span>Historique des dernières 24h ({historyOrders.length})</span>
+                  <span>{t.queues.historyTitle} ({historyOrders.length})</span>
                   {historyOpen ? (
                     <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
                   ) : (
@@ -1480,6 +1548,7 @@ export const AdminDashboard = () => {
               <StaffScanner
                 sessionMode={true}
                 lockedBranchId={user.role === 'branch' ? user.branchId : null}
+                lang={adminLang}
               />
             </div>
           )}
@@ -1494,6 +1563,16 @@ export const AdminDashboard = () => {
               onLoadingChange={setIsLoadingCustomers}
               onSessionExpired={() => setUser(null)}
               onCustomerDeleted={() => fetchOrders(false)}
+            />
+          )}
+
+          {/* TAB 4: HQ FRANCHISE APPLICATIONS */}
+          {activeTab === 'franchises' && user.role === 'super_admin' && (
+            <AdminFranchisesPanel
+              lang={adminLang}
+              refreshNonce={franchisesRefreshNonce}
+              onNewCountChange={setNewFranchisesCount}
+              onSessionExpired={() => setUser(null)}
             />
           )}
 

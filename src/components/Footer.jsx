@@ -136,6 +136,11 @@ export const Footer = () => {
                   {navT.branches}
                 </a>
               </li>
+              <li>
+                <a href="/franchise" className="hover:text-[#ED732D] transition-colors font-semibold text-[#F4BC2E]">
+                  {navT.franchise || 'Franchise'}
+                </a>
+              </li>
             </ul>
           </div>
 
@@ -148,16 +153,27 @@ export const Footer = () => {
               {t.socialTitle}
             </h3>
 
-            <a
-              aria-label="Follow MO PIZZA on Instagram"
-              href="https://www.instagram.com/mopizza.off"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-3 min-h-[44px] px-4 py-2 rounded-[4px] border border-white/18 bg-white/5 hover:bg-[#C4490B] hover:border-[#C4490B] text-white transition-colors text-sm font-semibold uppercase tracking-wider"
-            >
-              <InstagramIcon size={18} />
-              <span>{t.follow}</span>
-            </a>
+            <div className="flex flex-wrap gap-2">
+              <a
+                aria-label="Follow MO PIZZA on Instagram"
+                href="https://www.instagram.com/mopizza.off"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2.5 min-h-[44px] px-3.5 py-2 rounded-[4px] border border-white/18 bg-white/5 hover:bg-[#C4490B] hover:border-[#C4490B] text-white transition-colors text-xs font-semibold uppercase tracking-wider"
+              >
+                <InstagramIcon size={16} />
+                <span>{t.follow}</span>
+              </a>
+              <a
+                aria-label="Follow MO PIZZA on TikTok"
+                href="https://www.tiktok.com/@mo.pizza_off"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-[4px] border border-white/18 bg-white/5 hover:bg-[#C4490B] hover:border-[#C4490B] text-white transition-colors text-xs font-semibold uppercase tracking-wider"
+              >
+                <span>TikTok</span>
+              </a>
+            </div>
 
             <div className="text-sm text-white/75 space-y-1">
               <div className="uppercase tracking-wider text-white/60 font-semibold">

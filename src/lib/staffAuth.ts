@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { getServerEnv } from './env';
-import { supabaseRest } from './supabaseAdmin';
+import { pbGetOne } from './pocketbaseAdmin';
 
 export interface StaffSession {
   userId: string;
@@ -21,6 +21,16 @@ interface CachedStaffRecord {
   isActive: boolean;
   updatedAt: string;
   expiresAt: number;
+}
+
+interface PbStaffRecord {
+  id: string;
+  username: string;
+  display_name: string;
+  role: 'super_admin' | 'branch';
+  branch_id?: string | null;
+  is_active: boolean;
+  updated: string;
 }
 
 const staffUserCache = new Map<string, CachedStaffRecord>();
@@ -63,8 +73,10 @@ export function verifyPassword(plain: string, stored: string): boolean {
 function getSessionSecret(): string {
   const explicit = getServerEnv('ADMIN_SESSION_SECRET').trim();
   if (explicit) return explicit;
-  const fallbackSeed = getServerEnv('SUPABASE_SERVICE_ROLE_KEY').trim() || 'dev-fallback-seed';
-  return createHash('sha256').update(`mo-admin-v1:${fallbackSeed}`).digest('hex');
+  const pbPass = getServerEnv('POCKETBASE_ADMIN_PASSWORD').trim();
+  const pbUrl = getServerEnv('POCKETBASE_URL').trim();
+  const fallbackSeed = pbPass ? `${pbUrl}:${pbPass}` : 'dev-fallback-seed';
+  return createHash('sha256').update(`mo-admin-v2:${fallbackSeed}`).digest('hex');
 }
 
 export function signSessionToken(payload: Omit<StaffSession, 'exp'>): string {
@@ -137,22 +149,7 @@ export async function requireActiveStaffSession(request: Request): Promise<Staff
   let dbUser = staffUserCache.get(session.userId);
   if (!dbUser || dbUser.expiresAt <= now) {
     try {
-      const rows = await supabaseRest<
-        Array<{
-          id: string;
-          username: string;
-          display_name: string;
-          role: 'super_admin' | 'branch';
-          branch_id: string | null;
-          is_active: boolean;
-          updated_at: string;
-        }>
-      >(
-        `mo_staff_users?id=eq.${encodeURIComponent(
-          session.userId
-        )}&select=id,username,display_name,role,branch_id,is_active,updated_at&limit=1`
-      );
-      const row = rows[0];
+      const row = await pbGetOne<PbStaffRecord>('mo_staff_users', session.userId);
       if (!row) {
         staffUserCache.delete(session.userId);
         return null;
@@ -162,9 +159,9 @@ export async function requireActiveStaffSession(request: Request): Promise<Staff
         username: row.username,
         displayName: row.display_name,
         role: row.role,
-        branchId: row.branch_id,
-        isActive: row.is_active,
-        updatedAt: row.updated_at,
+        branchId: row.branch_id || null,
+        isActive: Boolean(row.is_active),
+        updatedAt: row.updated,
         expiresAt: now + STAFF_CACHE_TTL_MS
       };
       staffUserCache.set(session.userId, dbUser);

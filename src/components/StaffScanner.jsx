@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import branchesInfo from '../data/branches_info.json';
 import { LOYALTY_CONFIG } from '../lib/loyaltyConfig';
+import { adminLocales } from './adminLocales.js';
 
 const SESSION_BRANCH_KEY = 'mopizza_staff_branch';
 const QUICK_AMOUNTS = [750, 1200, 1600, 2500];
@@ -27,7 +28,8 @@ function createIdempotencyKey() {
   return `pos-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => {
+export const StaffScanner = ({ sessionMode = false, lockedBranchId = null, lang = 'fr' }) => {
+  const scannerT = (adminLocales[lang] || adminLocales.fr).scanner;
   const [branchId, setBranchId] = useState(lockedBranchId || 'oran');
 
   const [lookupQuery, setLookupQuery] = useState('');
@@ -437,12 +439,12 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                 {isScanning ? (
                   <>
                     <X className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Fermer Caméra</span>
+                    <span>{scannerT.stopScanBtn}</span>
                   </>
                 ) : (
                   <>
                     <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Scanner QR</span>
+                    <span>{scannerT.scanBtn}</span>
                   </>
                 )}
               </button>
@@ -488,7 +490,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null }) => 
                 className="min-h-[48px] px-4 py-2.5 rounded-[4px] bg-[#15110D] hover:bg-[#C4490B] disabled:opacity-45 text-white font-sans font-bold text-[13px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
               >
                 <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Chercher</span>
+                <span>{scannerT.searchBtn}</span>
               </button>
             </form>
           </section>

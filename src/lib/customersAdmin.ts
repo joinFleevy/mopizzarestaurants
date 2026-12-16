@@ -1,8 +1,16 @@
 import { LOYALTY_CONFIG } from './loyaltyConfig';
 import {
-  SupabaseAdminError,
+  DatabaseAdminError,
+  isValidRecordId,
+  pbDelete,
+  pbEscape,
+  pbFirstOrNull,
+  pbListAll
+} from './pocketbaseAdmin';
+import {
+  mapMemberRecord,
+  mapTxRecord,
   normalizeDzPhone,
-  supabaseRest,
   type MoClubMember,
   type MoClubTransaction
 } from './supabaseAdmin';
@@ -166,20 +174,8 @@ export function evaluateCustomerDeleteAuthorization(input: {
   return { allowed: true };
 }
 
-const MEMBER_SELECT =
-  'id,member_code,full_name,phone_e164,preferred_branch,points_balance,lifetime_points,visits_count,google_wallet_object_id,created_at,updated_at';
-
-const ORDER_SUMMARY_SELECT =
-  'id,order_code,branch_id,customer_name,customer_phone_e164,customer_address,total_dzd,status,club_opt_in,club_member_id,points_awarded,created_at,completed_at,updated_at';
-
-const DETAIL_ORDER_SELECT =
-  'id,order_code,branch_id,customer_name,customer_address,customer_note,items,total_dzd,status,club_opt_in,club_member_id,points_awarded,handled_by_name,rejection_reason,created_at,completed_at,rejected_at,updated_at';
-
-const TX_SELECT = 'id,member_id,tx_type,points_delta,amount_dzd,branch_id,note,created_at';
-
 const VALID_SEGMENTS = new Set<CustomerSegment>(['all', 'club', 'non_club', 'reward_ready']);
 const VALID_SORTS = new Set<CustomerSort>(['recent', 'spent', 'points', 'orders']);
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function canonicalPhone(raw: string): string {
   return normalizeDzPhone(raw) || String(raw || '').trim();
@@ -400,14 +396,12 @@ export function filterAndSortCustomers(
     summary.totalOrdersRevenueDzd += c.totalSpentDzd;
   }
 
-  const segment: CustomerSegment = opts.segment && VALID_SEGMENTS.has(opts.segment)
-    ? opts.segment
-    : 'all';
+  const segment: CustomerSegment =
+    opts.segment && VALID_SEGMENTS.has(opts.segment) ? opts.segment : 'all';
   const sort: CustomerSort = opts.sort && VALID_SORTS.has(opts.sort) ? opts.sort : 'recent';
   const rawLimit = Number(opts.limit);
-  const limit = Number.isFinite(rawLimit) && rawLimit > 0
-    ? Math.max(1, Math.min(200, Math.round(rawLimit)))
-    : 100;
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit > 0 ? Math.max(1, Math.min(200, Math.round(rawLimit))) : 100;
 
   let filtered = allCustomers.filter((c) => {
     if (segment === 'club') return c.isClubMember;
@@ -482,6 +476,75 @@ export function filterAndSortCustomers(
   };
 }
 
+interface PbOrderSummaryRaw {
+  id: string;
+  order_code: string;
+  branch_id: string;
+  customer_name: string;
+  customer_phone_e164: string;
+  customer_address: string;
+  total_dzd: number;
+  status: OrderStatus;
+  club_opt_in: boolean;
+  club_member_id?: string | null;
+  points_awarded: number;
+  created: string;
+  completed_at?: string | null;
+  updated: string;
+}
+
+interface PbOrderDetailRaw extends PbOrderSummaryRaw {
+  customer_note?: string | null;
+  items: OrderItemLine[];
+  handled_by_name?: string | null;
+  rejection_reason?: string | null;
+  rejected_at?: string | null;
+}
+
+function mapOrderSummary(row: PbOrderSummaryRaw): CustomerOrderSummaryRow {
+  return {
+    id: row.id,
+    order_code: row.order_code,
+    branch_id: row.branch_id,
+    customer_name: row.customer_name,
+    customer_phone_e164: row.customer_phone_e164,
+    customer_address: row.customer_address,
+    total_dzd: Number(row.total_dzd || 0),
+    status: row.status,
+    club_opt_in: Boolean(row.club_opt_in),
+    club_member_id: row.club_member_id || null,
+    points_awarded: Number(row.points_awarded || 0),
+    created_at: row.created,
+    completed_at: row.completed_at || null,
+    updated_at: row.updated
+  };
+}
+
+function mapOrderDetail(row: PbOrderDetailRaw): AdminCustomerOrderDetail {
+  return {
+    id: row.id,
+    order_code: row.order_code,
+    branch_id: row.branch_id,
+    customer_name: row.customer_name,
+    customer_address: row.customer_address,
+    customer_note: row.customer_note || null,
+    items: Array.isArray(row.items) ? row.items : [],
+    total_dzd: Number(row.total_dzd || 0),
+    status: row.status,
+    club_opt_in: Boolean(row.club_opt_in),
+    points_awarded: Number(row.points_awarded || 0),
+    handled_by_name: row.handled_by_name || null,
+    rejection_reason: row.rejection_reason || null,
+    created_at: row.created,
+    completed_at: row.completed_at || null,
+    rejected_at: row.rejected_at || null,
+    updated_at: row.updated
+  };
+}
+
+const ORDER_SUMMARY_FIELDS =
+  'id,order_code,branch_id,customer_name,customer_phone_e164,customer_address,total_dzd,status,club_opt_in,club_member_id,points_awarded,created,completed_at,updated';
+
 export async function listAdminCustomers(input: {
   branchScope: string | null;
   q?: string;
@@ -503,115 +566,88 @@ export async function listAdminCustomers(input: {
     ? (input.sort as CustomerSort)
     : 'recent';
 
-  try {
-    const rpcPayload = await supabaseRest<{
-      summary: AdminCustomersSummaryStats;
-      totalMatched: number;
-      customers: AdminCustomerSummary[];
-    }>('rpc/mo_admin_list_customers', {
-      method: 'POST',
-      body: JSON.stringify({
-        p_branch_scope: input.branchScope,
-        p_q: input.q || null,
-        p_segment: segment,
-        p_sort: sort,
-        p_limit: input.limit ?? 100,
-        p_offset: 0
-      })
-    });
-
-    if (rpcPayload && Array.isArray(rpcPayload.customers)) {
-      return {
-        serverNow: new Date().toISOString(),
-        activeScope: input.branchScope || 'all',
-        summary: rpcPayload.summary,
-        totalMatched: rpcPayload.totalMatched,
-        customers: rpcPayload.customers,
-        isTruncated: false
-      };
-    }
-  } catch (err) {
-    if (!(err instanceof SupabaseAdminError && err.code === 'SCHEMA_NOT_READY')) {
-      throw err;
-    }
-  }
-
   let members: MoClubMember[] = [];
   let orders: CustomerOrderSummaryRow[] = [];
   const txActivityByMemberId = new Map<string, string>();
 
   if (input.branchScope === null) {
-    const [allMembers, allOrders] = await Promise.all([
-      supabaseRest<MoClubMember[]>(
-        `mo_club_members?select=${MEMBER_SELECT}&order=updated_at.desc&limit=1000`
-      ),
-      supabaseRest<CustomerOrderSummaryRow[]>(
-        `mo_orders?select=${ORDER_SUMMARY_SELECT}&order=created_at.desc&limit=1500`
-      )
+    const [allMembersRaw, allOrdersRaw] = await Promise.all([
+      pbListAll<Parameters<typeof mapMemberRecord>[0]>('mo_club_members', {
+        sort: '-updated',
+        maxRecords: 2000
+      }),
+      pbListAll<PbOrderSummaryRaw>('mo_orders', {
+        sort: '-created',
+        fields: ORDER_SUMMARY_FIELDS,
+        maxRecords: 2000
+      })
     ]);
-    members = allMembers;
-    orders = allOrders;
+    members = allMembersRaw.map(mapMemberRecord);
+    orders = allOrdersRaw.map(mapOrderSummary);
   } else {
     const scope = input.branchScope;
-    const [branchMembers, branchOrders, branchTxs] = await Promise.all([
-      supabaseRest<MoClubMember[]>(
-        `mo_club_members?preferred_branch=eq.${encodeURIComponent(
-          scope
-        )}&select=${MEMBER_SELECT}&order=updated_at.desc&limit=1000`
-      ),
-      supabaseRest<CustomerOrderSummaryRow[]>(
-        `mo_orders?branch_id=eq.${encodeURIComponent(
-          scope
-        )}&select=${ORDER_SUMMARY_SELECT}&order=created_at.desc&limit=1500`
-      ),
-      supabaseRest<Array<{ member_id: string; created_at: string }>>(
-        `mo_club_transactions?branch_id=eq.${encodeURIComponent(
-          scope
-        )}&select=member_id,created_at&order=created_at.desc&limit=1000`
-      )
+    const [branchMembersRaw, branchOrdersRaw, branchTxs] = await Promise.all([
+      pbListAll<Parameters<typeof mapMemberRecord>[0]>('mo_club_members', {
+        filter: `preferred_branch='${pbEscape(scope)}'`,
+        sort: '-updated',
+        maxRecords: 2000
+      }),
+      pbListAll<PbOrderSummaryRaw>('mo_orders', {
+        filter: `branch_id='${pbEscape(scope)}'`,
+        sort: '-created',
+        fields: ORDER_SUMMARY_FIELDS,
+        maxRecords: 2000
+      }),
+      pbListAll<{ member_id: string; created: string }>('mo_club_transactions', {
+        filter: `branch_id='${pbEscape(scope)}'`,
+        sort: '-created',
+        fields: 'member_id,created',
+        maxRecords: 2000
+      })
     ]);
 
-    orders = branchOrders;
+    orders = branchOrdersRaw.map(mapOrderSummary);
     for (const tx of branchTxs) {
       if (!tx.member_id) continue;
       const existing = txActivityByMemberId.get(tx.member_id);
-      if (!existing) {
-        txActivityByMemberId.set(tx.member_id, tx.created_at);
-      } else {
-        txActivityByMemberId.set(tx.member_id, maxIso(existing, tx.created_at));
-      }
+      txActivityByMemberId.set(
+        tx.member_id,
+        existing ? maxIso(existing, tx.created) : tx.created
+      );
     }
 
     const memberMap = new Map<string, MoClubMember>();
     const loadedPhones = new Set<string>();
-    for (const m of branchMembers) {
+    for (const rawM of branchMembersRaw) {
+      const m = mapMemberRecord(rawM);
       memberMap.set(m.id, m);
       loadedPhones.add(canonicalPhone(m.phone_e164));
     }
 
     const missingIdSet = new Set<string>();
-    for (const o of branchOrders) {
-      if (o.club_member_id && UUID_RE.test(o.club_member_id) && !memberMap.has(o.club_member_id)) {
+    for (const o of orders) {
+      if (o.club_member_id && isValidRecordId(o.club_member_id) && !memberMap.has(o.club_member_id)) {
         missingIdSet.add(o.club_member_id);
       }
     }
     for (const tx of branchTxs) {
-      if (tx.member_id && UUID_RE.test(tx.member_id) && !memberMap.has(tx.member_id)) {
+      if (tx.member_id && isValidRecordId(tx.member_id) && !memberMap.has(tx.member_id)) {
         missingIdSet.add(tx.member_id);
       }
     }
 
     if (missingIdSet.size > 0) {
-      const idBatches = chunkArray(Array.from(missingIdSet), 40);
+      const idBatches = chunkArray(Array.from(missingIdSet), 30);
       const extraById = await Promise.all(
         idBatches.map((batch) =>
-          supabaseRest<MoClubMember[]>(
-            `mo_club_members?id=in.(${batch.join(',')})&select=${MEMBER_SELECT}`
-          )
+          pbListAll<Parameters<typeof mapMemberRecord>[0]>('mo_club_members', {
+            filter: batch.map((id) => `id='${pbEscape(id)}'`).join(' || ')
+          })
         )
       );
       for (const rows of extraById) {
-        for (const m of rows) {
+        for (const rawM of rows) {
+          const m = mapMemberRecord(rawM);
           memberMap.set(m.id, m);
           loadedPhones.add(canonicalPhone(m.phone_e164));
         }
@@ -619,7 +655,7 @@ export async function listAdminCustomers(input: {
     }
 
     const missingPhoneSet = new Set<string>();
-    for (const o of branchOrders) {
+    for (const o of orders) {
       const phone = canonicalPhone(o.customer_phone_e164);
       if (phone && !loadedPhones.has(phone)) {
         missingPhoneSet.add(phone);
@@ -627,17 +663,17 @@ export async function listAdminCustomers(input: {
     }
 
     if (missingPhoneSet.size > 0) {
-      const phoneBatches = chunkArray(Array.from(missingPhoneSet), 40);
+      const phoneBatches = chunkArray(Array.from(missingPhoneSet), 30);
       const extraByPhone = await Promise.all(
-        phoneBatches.map((batch) => {
-          const encodedList = batch.map((p) => encodeURIComponent(`"${p}"`)).join(',');
-          return supabaseRest<MoClubMember[]>(
-            `mo_club_members?phone_e164=in.(${encodedList})&select=${MEMBER_SELECT}`
-          );
-        })
+        phoneBatches.map((batch) =>
+          pbListAll<Parameters<typeof mapMemberRecord>[0]>('mo_club_members', {
+            filter: batch.map((p) => `phone_e164='${pbEscape(p)}'`).join(' || ')
+          })
+        )
       );
       for (const rows of extraByPhone) {
-        for (const m of rows) {
+        for (const rawM of rows) {
+          const m = mapMemberRecord(rawM);
           memberMap.set(m.id, m);
         }
       }
@@ -664,7 +700,7 @@ export async function listAdminCustomers(input: {
     serverNow: new Date().toISOString(),
     activeScope: input.branchScope || 'all',
     ...filtered,
-    isTruncated: members.length >= 1000 || orders.length >= 1500
+    isTruncated: members.length >= 2000 || orders.length >= 2000
   };
 }
 
@@ -675,63 +711,69 @@ export async function getAdminCustomerDetail(input: {
 }): Promise<AdminCustomerDetail> {
   const phone = normalizeQueryPhone(input.phoneRaw);
   if (!phone) {
-    throw new SupabaseAdminError('INVALID_PHONE', 'Numéro de téléphone invalide.', 400);
+    throw new DatabaseAdminError('INVALID_PHONE', 'Numéro de téléphone invalide.', 400);
   }
 
   const enforceBranchDeleteGuard = input.branchScope !== null && input.isSuperAdmin !== true;
-  const branchOrderFilter = input.branchScope
-    ? `&branch_id=eq.${encodeURIComponent(input.branchScope)}`
+  const branchFilter = input.branchScope
+    ? ` && branch_id='${pbEscape(input.branchScope)}'`
     : '';
 
-  const [memberRows, orders, otherBranchOrdersByPhone] = await Promise.all([
-    supabaseRest<MoClubMember[]>(
-      `mo_club_members?phone_e164=eq.${encodeURIComponent(phone)}&select=${MEMBER_SELECT}&limit=1`
+  const [memberRaw, ordersRaw, otherBranchOrdersByPhone] = await Promise.all([
+    pbFirstOrNull<Parameters<typeof mapMemberRecord>[0]>(
+      'mo_club_members',
+      `phone_e164='${pbEscape(phone)}'`
     ),
-    supabaseRest<AdminCustomerOrderDetail[]>(
-      `mo_orders?customer_phone_e164=eq.${encodeURIComponent(
-        phone
-      )}${branchOrderFilter}&select=${DETAIL_ORDER_SELECT}&order=created_at.desc&limit=50`
-    ),
+    pbListAll<PbOrderDetailRaw>('mo_orders', {
+      filter: `customer_phone_e164='${pbEscape(phone)}'${branchFilter}`,
+      sort: '-created',
+      maxRecords: 100
+    }),
     enforceBranchDeleteGuard && input.branchScope
-      ? supabaseRest<Array<{ id: string; branch_id: string }>>(
-          `mo_orders?customer_phone_e164=eq.${encodeURIComponent(
-            phone
-          )}&branch_id=neq.${encodeURIComponent(input.branchScope)}&select=id,branch_id&limit=1`
-        )
+      ? pbListAll<{ id: string; branch_id: string }>('mo_orders', {
+          filter: `customer_phone_e164='${pbEscape(phone)}' && branch_id!='${pbEscape(
+            input.branchScope
+          )}'`,
+          fields: 'id,branch_id',
+          maxRecords: 5
+        })
       : Promise.resolve<Array<{ id: string; branch_id: string }>>([])
   ]);
 
-  const member = memberRows[0] || null;
+  const member = memberRaw ? mapMemberRecord(memberRaw) : null;
+  const orders = ordersRaw.map(mapOrderDetail);
+
   let transactions: MoClubTransaction[] = [];
-  let otherBranchTxs: Array<{ id: number; branch_id: string }> = [];
+  let otherBranchTxs: Array<{ id: string; branch_id: string }> = [];
   let otherBranchOrdersByMember: Array<{ id: string; branch_id: string }> = [];
 
   if (member) {
-    const branchTxFilter = input.branchScope
-      ? `&branch_id=eq.${encodeURIComponent(input.branchScope)}`
-      : '';
-    const [scopedTxs, otherTxs, otherMemberOrders] = await Promise.all([
-      supabaseRest<MoClubTransaction[]>(
-        `mo_club_transactions?member_id=eq.${encodeURIComponent(
-          member.id
-        )}${branchTxFilter}&select=${TX_SELECT}&order=created_at.desc&limit=50`
-      ),
+    const [scopedTxsRaw, otherTxs, otherMemberOrders] = await Promise.all([
+      pbListAll<Parameters<typeof mapTxRecord>[0]>('mo_club_transactions', {
+        filter: `member_id='${pbEscape(member.id)}'${branchFilter}`,
+        sort: '-created',
+        maxRecords: 100
+      }),
       enforceBranchDeleteGuard && input.branchScope
-        ? supabaseRest<Array<{ id: number; branch_id: string }>>(
-            `mo_club_transactions?member_id=eq.${encodeURIComponent(
-              member.id
-            )}&branch_id=neq.${encodeURIComponent(input.branchScope)}&select=id,branch_id&limit=1`
-          )
-        : Promise.resolve<Array<{ id: number; branch_id: string }>>([]),
+        ? pbListAll<{ id: string; branch_id: string }>('mo_club_transactions', {
+            filter: `member_id='${pbEscape(member.id)}' && branch_id!='${pbEscape(
+              input.branchScope
+            )}'`,
+            fields: 'id,branch_id',
+            maxRecords: 5
+          })
+        : Promise.resolve<Array<{ id: string; branch_id: string }>>([]),
       enforceBranchDeleteGuard && input.branchScope
-        ? supabaseRest<Array<{ id: string; branch_id: string }>>(
-            `mo_orders?club_member_id=eq.${encodeURIComponent(
-              member.id
-            )}&branch_id=neq.${encodeURIComponent(input.branchScope)}&select=id,branch_id&limit=1`
-          )
+        ? pbListAll<{ id: string; branch_id: string }>('mo_orders', {
+            filter: `club_member_id='${pbEscape(member.id)}' && branch_id!='${pbEscape(
+              input.branchScope
+            )}'`,
+            fields: 'id,branch_id',
+            maxRecords: 5
+          })
         : Promise.resolve<Array<{ id: string; branch_id: string }>>([])
     ]);
-    transactions = scopedTxs;
+    transactions = scopedTxsRaw.map(mapTxRecord);
     otherBranchTxs = otherTxs;
     otherBranchOrdersByMember = otherMemberOrders;
   }
@@ -742,14 +784,14 @@ export async function getAdminCustomerDetail(input: {
       orders.length > 0 ||
       transactions.length > 0;
     if (!hasBranchActivity) {
-      throw new SupabaseAdminError(
+      throw new DatabaseAdminError(
         'CUSTOMER_NOT_FOUND',
         'Client introuvable dans votre agence.',
         404
       );
     }
   } else if (!member && orders.length === 0) {
-    throw new SupabaseAdminError('CUSTOMER_NOT_FOUND', 'Client introuvable.', 404);
+    throw new DatabaseAdminError('CUSTOMER_NOT_FOUND', 'Client introuvable.', 404);
   }
 
   let canDelete = true;
@@ -824,7 +866,7 @@ export async function deleteAdminCustomer(input: {
 }): Promise<DeleteAdminCustomerResult> {
   const phone = normalizeQueryPhone(input.phoneRaw);
   if (!phone) {
-    throw new SupabaseAdminError('INVALID_PHONE', 'Numéro de téléphone invalide.', 400);
+    throw new DatabaseAdminError('INVALID_PHONE', 'Numéro de téléphone invalide.', 400);
   }
 
   interface DeleteOrderRow {
@@ -832,55 +874,41 @@ export async function deleteAdminCustomer(input: {
     branch_id: string;
     status: OrderStatus;
     customer_name: string;
-    club_member_id: string | null;
+    club_member_id?: string | null;
   }
 
-  interface DeleteMemberRow {
-    id: string;
-    member_code: string;
-    full_name: string;
-    phone_e164: string;
-    preferred_branch: string;
-  }
-
-  const [memberRows, ordersByPhone] = await Promise.all([
-    supabaseRest<DeleteMemberRow[]>(
-      `mo_club_members?phone_e164=eq.${encodeURIComponent(
-        phone
-      )}&select=id,member_code,full_name,phone_e164,preferred_branch&limit=1`
+  const [memberRaw, ordersByPhone] = await Promise.all([
+    pbFirstOrNull<Parameters<typeof mapMemberRecord>[0]>(
+      'mo_club_members',
+      `phone_e164='${pbEscape(phone)}'`
     ),
-    supabaseRest<DeleteOrderRow[]>(
-      `mo_orders?customer_phone_e164=eq.${encodeURIComponent(
-        phone
-      )}&select=id,branch_id,status,customer_name,club_member_id`
-    )
+    pbListAll<DeleteOrderRow>('mo_orders', {
+      filter: `customer_phone_e164='${pbEscape(phone)}'`,
+      fields: 'id,branch_id,status,customer_name,club_member_id'
+    })
   ]);
 
-  const member = memberRows[0] || null;
+  const member = memberRaw ? mapMemberRecord(memberRaw) : null;
   let ordersByMember: DeleteOrderRow[] = [];
-  let memberTxs: Array<{ id: number; branch_id: string }> = [];
+  let memberTxs: Array<{ id: string; branch_id: string }> = [];
 
   if (member) {
     [ordersByMember, memberTxs] = await Promise.all([
-      supabaseRest<DeleteOrderRow[]>(
-        `mo_orders?club_member_id=eq.${encodeURIComponent(
-          member.id
-        )}&select=id,branch_id,status,customer_name,club_member_id`
-      ),
-      supabaseRest<Array<{ id: number; branch_id: string }>>(
-        `mo_club_transactions?member_id=eq.${encodeURIComponent(member.id)}&select=id,branch_id`
-      )
+      pbListAll<DeleteOrderRow>('mo_orders', {
+        filter: `club_member_id='${pbEscape(member.id)}'`,
+        fields: 'id,branch_id,status,customer_name,club_member_id'
+      }),
+      pbListAll<{ id: string; branch_id: string }>('mo_club_transactions', {
+        filter: `member_id='${pbEscape(member.id)}'`,
+        fields: 'id,branch_id'
+      })
     ]);
   }
 
   const orderMap = new Map<string, DeleteOrderRow>();
-  for (const order of ordersByPhone) {
-    orderMap.set(order.id, order);
-  }
+  for (const order of ordersByPhone) orderMap.set(order.id, order);
   for (const order of ordersByMember) {
-    if (!orderMap.has(order.id)) {
-      orderMap.set(order.id, order);
-    }
+    if (!orderMap.has(order.id)) orderMap.set(order.id, order);
   }
   const allOrders = Array.from(orderMap.values());
 
@@ -891,81 +919,30 @@ export async function deleteAdminCustomer(input: {
     branchScope: input.branchScope
   });
   if (!auth.allowed) {
-    throw new SupabaseAdminError(auth.code, auth.message, auth.status);
+    throw new DatabaseAdminError(auth.code, auth.message, auth.status);
   }
 
   const customerName =
     member?.full_name?.trim() || allOrders[0]?.customer_name?.trim() || phone;
 
-  const branchOrderGuard = input.branchScope
-    ? `&branch_id=eq.${encodeURIComponent(input.branchScope)}`
-    : '';
-  const branchMemberGuard = input.branchScope
-    ? `&preferred_branch=eq.${encodeURIComponent(input.branchScope)}`
-    : '';
+  const ordersToDelete = input.branchScope
+    ? allOrders.filter((o) => o.branch_id === input.branchScope)
+    : allOrders;
 
-  // Delete orders first so club_member_id references remain intact during matching.
-  const deletedOrderIds = new Set<string>();
-  if (allOrders.length > 0) {
-    const deletedByPhone = await supabaseRest<Array<{ id: string }>>(
-      `mo_orders?customer_phone_e164=eq.${encodeURIComponent(
-        phone
-      )}${branchOrderGuard}&select=id`,
-      {
-        method: 'DELETE',
-        headers: {
-          Prefer: 'return=representation'
-        }
-      }
-    );
-    if (Array.isArray(deletedByPhone)) {
-      for (const row of deletedByPhone) {
-        if (row?.id) deletedOrderIds.add(row.id);
-      }
-    }
-
-    const remainingIds = allOrders
-      .map((o) => o.id)
-      .filter((id) => !deletedOrderIds.has(id) && UUID_RE.test(id));
-
-    if (remainingIds.length > 0) {
-      const idBatches = chunkArray(remainingIds, 40);
-      for (const batch of idBatches) {
-        const deletedBatch = await supabaseRest<Array<{ id: string }>>(
-          `mo_orders?id=in.(${batch.join(',')})${branchOrderGuard}&select=id`,
-          {
-            method: 'DELETE',
-            headers: {
-              Prefer: 'return=representation'
-            }
-          }
-        );
-        if (Array.isArray(deletedBatch)) {
-          for (const row of deletedBatch) {
-            if (row?.id) deletedOrderIds.add(row.id);
-          }
-        }
-      }
+  let deletedOrdersCount = 0;
+  for (const order of ordersToDelete) {
+    if (await pbDelete('mo_orders', order.id)) {
+      deletedOrdersCount += 1;
     }
   }
 
-  // Delete MO CLUB member second (cascades mo_club_transactions automatically).
   let deletedMember = false;
-  if (member) {
-    const deletedMemberRows = await supabaseRest<Array<{ id: string }>>(
-      `mo_club_members?id=eq.${encodeURIComponent(member.id)}${branchMemberGuard}&select=id`,
-      {
-        method: 'DELETE',
-        headers: {
-          Prefer: 'return=representation'
-        }
-      }
-    );
-    deletedMember = Array.isArray(deletedMemberRows) && deletedMemberRows.length > 0;
+  if (member && (!input.branchScope || member.preferred_branch === input.branchScope)) {
+    deletedMember = await pbDelete('mo_club_members', member.id);
   }
 
-  if (!deletedMember && deletedOrderIds.size === 0) {
-    throw new SupabaseAdminError(
+  if (!deletedMember && deletedOrdersCount === 0) {
+    throw new DatabaseAdminError(
       'CUSTOMER_NOT_FOUND',
       'Client introuvable ou déjà supprimé.',
       404
@@ -978,6 +955,6 @@ export async function deleteAdminCustomer(input: {
     deletedMember,
     memberCode: member?.member_code || null,
     deletedTransactionsCount: deletedMember ? memberTxs.length : 0,
-    deletedOrdersCount: deletedOrderIds.size
+    deletedOrdersCount
   };
 }

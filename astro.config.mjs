@@ -2,12 +2,15 @@
 import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@astrojs/react';
+import node from '@astrojs/node';
 import vercel from '@astrojs/vercel';
+
+const useVercel = process.env.VERCEL === '1';
 
 // https://astro.build/config
 export default defineConfig({
   output: 'static',
-  adapter: vercel(),
+  adapter: useVercel ? vercel() : node({ mode: 'standalone' }),
   vite: {
     plugins: [tailwindcss()]
   },

@@ -2,12 +2,23 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import menuData from '../data/menu.json';
 import { LOYALTY_CONFIG } from './loyaltyConfig';
 import {
-  SupabaseAdminError,
+  DatabaseAdminError,
+  isValidRecordId,
+  pbCreate,
+  pbEscape,
+  pbFirstOrNull,
+  pbGetOne,
+  pbList,
+  pbListAll,
+  pbUpdate,
+  toPbDate
+} from './pocketbaseAdmin';
+import {
   applyMemberTransaction,
   createMemberWithWelcome,
   findMemberByPhone,
+  mapMemberRecord,
   parseStrictBranchId,
-  supabaseRest,
   type MoClubMember
 } from './supabaseAdmin';
 import { syncGoogleWalletPoints } from './googleWallet';
@@ -69,6 +80,88 @@ export interface StaffOrderView extends Omit<MoOrderRecord, 'status_token' | 'cl
   } | null;
 }
 
+interface PbStaffUserRow {
+  id: string;
+  username: string;
+  display_name: string;
+  role: 'super_admin' | 'branch';
+  branch_id?: string | null;
+  password_hash: string;
+  is_active: boolean;
+  created: string;
+  updated: string;
+}
+
+interface PbOrderRow {
+  id: string;
+  order_code: string;
+  branch_id: string;
+  customer_name: string;
+  customer_phone_e164: string;
+  customer_address: string;
+  customer_note?: string | null;
+  items: OrderItemLine[];
+  total_dzd: number;
+  status: OrderStatus;
+  club_opt_in: boolean;
+  club_member_id?: string | null;
+  points_awarded: number;
+  client_ip?: string | null;
+  status_token: string;
+  calling_started_at?: string | null;
+  accepted_at?: string | null;
+  completed_at?: string | null;
+  rejected_at?: string | null;
+  handled_by?: string | null;
+  handled_by_name?: string | null;
+  rejection_reason?: string | null;
+  created: string;
+  updated: string;
+}
+
+function mapStaffRow(row: PbStaffUserRow): MoStaffUserRecord {
+  return {
+    id: row.id,
+    username: row.username,
+    display_name: row.display_name,
+    role: row.role,
+    branch_id: row.branch_id || null,
+    password_hash: row.password_hash,
+    is_active: Boolean(row.is_active),
+    created_at: row.created,
+    updated_at: row.updated
+  };
+}
+
+function mapOrderRow(row: PbOrderRow): MoOrderRecord {
+  return {
+    id: row.id,
+    order_code: row.order_code,
+    branch_id: row.branch_id,
+    customer_name: row.customer_name,
+    customer_phone_e164: row.customer_phone_e164,
+    customer_address: row.customer_address,
+    customer_note: row.customer_note || null,
+    items: Array.isArray(row.items) ? row.items : [],
+    total_dzd: Number(row.total_dzd || 0),
+    status: row.status,
+    club_opt_in: Boolean(row.club_opt_in),
+    club_member_id: row.club_member_id || null,
+    points_awarded: Number(row.points_awarded || 0),
+    client_ip: row.client_ip || null,
+    status_token: row.status_token,
+    calling_started_at: row.calling_started_at || null,
+    accepted_at: row.accepted_at || null,
+    completed_at: row.completed_at || null,
+    rejected_at: row.rejected_at || null,
+    handled_by: row.handled_by || null,
+    handled_by_name: row.handled_by_name || null,
+    rejection_reason: row.rejection_reason || null,
+    created_at: row.created,
+    updated_at: row.updated
+  };
+}
+
 interface MenuEntry {
   id: string;
   name: string;
@@ -89,7 +182,7 @@ export function sanitizeOrderItems(
   rawItems: Array<{ id?: unknown; quantity?: unknown }>
 ): { items: OrderItemLine[]; totalDzd: number } {
   if (!Array.isArray(rawItems) || rawItems.length === 0 || rawItems.length > 30) {
-    throw new SupabaseAdminError('INVALID_ITEMS', 'Panier vide ou trop volumineux.', 400);
+    throw new DatabaseAdminError('INVALID_ITEMS', 'Panier vide ou trop volumineux.', 400);
   }
 
   const merged = new Map<string, number>();
@@ -97,7 +190,11 @@ export function sanitizeOrderItems(
     const id = typeof entry?.id === 'string' ? entry.id.trim() : '';
     const qty = Math.round(Number(entry?.quantity));
     if (!id || !MENU_BY_ID.has(id) || !Number.isFinite(qty) || qty < 1 || qty > 20) {
-      throw new SupabaseAdminError('INVALID_ITEMS', 'Article ou quantité invalide dans le panier.', 400);
+      throw new DatabaseAdminError(
+        'INVALID_ITEMS',
+        'Article ou quantité invalide dans le panier.',
+        400
+      );
     }
     const prev = merged.get(id) || 0;
     merged.set(id, Math.min(20, prev + qty));
@@ -118,23 +215,24 @@ export function sanitizeOrderItems(
   }
 
   if (totalDzd <= 0) {
-    throw new SupabaseAdminError('INVALID_TOTAL', 'Montant total invalide.', 400);
+    throw new DatabaseAdminError('INVALID_TOTAL', 'Montant total invalide.', 400);
   }
 
   return { items: verifiedItems, totalDzd };
 }
 
 export async function checkOrderSpamLimit(phoneE164: string, clientIp: string): Promise<void> {
-  const cutoffIso = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const cutoffPb = toPbDate(new Date(Date.now() - 15 * 60 * 1000));
 
-  const phoneHits = await supabaseRest<Array<{ id: string }>>(
-    `mo_orders?customer_phone_e164=eq.${encodeURIComponent(
-      phoneE164
-    )}&created_at=gte.${encodeURIComponent(cutoffIso)}&select=id&limit=4`
-  );
+  const phoneHits = await pbList<{ id: string }>('mo_orders', {
+    filter: `customer_phone_e164='${pbEscape(phoneE164)}' && created>='${pbEscape(cutoffPb)}'`,
+    fields: 'id',
+    perPage: 4,
+    skipTotal: true
+  });
 
-  if (phoneHits.length >= 3) {
-    throw new SupabaseAdminError(
+  if (phoneHits.items.length >= 3) {
+    throw new DatabaseAdminError(
       'RATE_LIMITED',
       'Limite atteinte : max 3 commandes par 15 min avec ce numéro. Appelez directement l’agence si besoin.',
       429
@@ -143,20 +241,35 @@ export async function checkOrderSpamLimit(phoneE164: string, clientIp: string): 
 
   const cleanIp = String(clientIp || '').trim();
   if (cleanIp && cleanIp !== 'unknown') {
-    const ipHits = await supabaseRest<Array<{ id: string }>>(
-      `mo_orders?client_ip=eq.${encodeURIComponent(
-        cleanIp
-      )}&created_at=gte.${encodeURIComponent(cutoffIso)}&select=id&limit=4`
-    );
+    const ipHits = await pbList<{ id: string }>('mo_orders', {
+      filter: `client_ip='${pbEscape(cleanIp)}' && created>='${pbEscape(cutoffPb)}'`,
+      fields: 'id',
+      perPage: 4,
+      skipTotal: true
+    });
 
-    if (ipHits.length >= 3) {
-      throw new SupabaseAdminError(
+    if (ipHits.items.length >= 3) {
+      throw new DatabaseAdminError(
         'RATE_LIMITED',
         'Limite atteinte : max 3 commandes par 15 min. Appelez directement l’agence si besoin.',
         429
       );
     }
   }
+}
+
+async function generateNextOrderCode(offset = 0): Promise<string> {
+  const latest = await pbList<{ order_code?: string }>('mo_orders', {
+    sort: '-created',
+    fields: 'order_code',
+    page: 1,
+    perPage: 1,
+    skipTotal: true
+  });
+  const lastCode = latest.items[0]?.order_code || '';
+  const match = lastCode.match(/^MO-(\d+)$/i);
+  const nextNum = (match ? Number(match[1]) + 1 : 1001) + offset;
+  return `MO-${nextNum}`;
 }
 
 export async function createDeliveryOrder(input: {
@@ -173,11 +286,11 @@ export async function createDeliveryOrder(input: {
 }> {
   const branchId = parseStrictBranchId(input.branchId);
   if (!branchId) {
-    throw new SupabaseAdminError('INVALID_BRANCH', 'Agence sélectionnée invalide.', 400);
+    throw new DatabaseAdminError('INVALID_BRANCH', 'Agence sélectionnée invalide.', 400);
   }
   const { items, totalDzd } = sanitizeOrderItems(input.items);
   if (totalDzd < LOYALTY_CONFIG.minDeliveryOrderDzd) {
-    throw new SupabaseAdminError(
+    throw new DatabaseAdminError(
       'MIN_ORDER_NOT_MET',
       `Commande minimum en livraison : ${LOYALTY_CONFIG.minDeliveryOrderDzd} DA.`,
       400
@@ -189,32 +302,41 @@ export async function createDeliveryOrder(input: {
   const existingMember = input.clubOptIn ? await findMemberByPhone(input.phoneE164) : null;
   const statusToken = randomBytes(12).toString('hex');
 
-  const inserted = await supabaseRest<MoOrderRecord[]>('mo_orders', {
-    method: 'POST',
-    headers: { Prefer: 'return=representation' },
-    body: JSON.stringify({
-      branch_id: branchId,
-      customer_name: input.customerName.trim(),
-      customer_phone_e164: input.phoneE164,
-      customer_address: input.address.trim(),
-      customer_note: input.note?.trim() || null,
-      items,
-      total_dzd: totalDzd,
-      status: 'pending',
-      club_opt_in: Boolean(input.clubOptIn),
-      club_member_id: input.clubOptIn && existingMember ? existingMember.id : null,
-      points_awarded: 0,
-      client_ip: input.clientIp || null,
-      status_token: statusToken
-    })
-  });
-
-  const created = inserted[0];
-  if (!created) {
-    throw new SupabaseAdminError('ORDER_CREATE_FAILED', 'Impossible de créer la commande.', 500);
+  let createdRaw: PbOrderRow | null = null;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const orderCode = await generateNextOrderCode(attempt);
+    try {
+      createdRaw = await pbCreate<PbOrderRow>('mo_orders', {
+        order_code: orderCode,
+        branch_id: branchId,
+        customer_name: input.customerName.trim(),
+        customer_phone_e164: input.phoneE164,
+        customer_address: input.address.trim(),
+        customer_note: input.note?.trim() || '',
+        items,
+        total_dzd: totalDzd,
+        status: 'pending',
+        club_opt_in: Boolean(input.clubOptIn),
+        club_member_id: input.clubOptIn && existingMember ? existingMember.id : '',
+        points_awarded: 0,
+        client_ip: input.clientIp || '',
+        status_token: statusToken
+      });
+      break;
+    } catch (err) {
+      if (err instanceof DatabaseAdminError && err.code === 'UNIQUE_CONFLICT') {
+        continue;
+      }
+      throw err;
+    }
   }
 
-  const { client_ip: _omitIp, ...safeOrder } = created;
+  if (!createdRaw) {
+    throw new DatabaseAdminError('ORDER_CREATE_FAILED', 'Impossible de créer la commande.', 500);
+  }
+
+  const mapped = mapOrderRow(createdRaw);
+  const { client_ip: _omitIp, ...safeOrder } = mapped;
   return { order: safeOrder };
 }
 
@@ -222,34 +344,34 @@ export async function getCustomerOrderStatus(orderCode: string, statusToken: str
   const cleanCode = String(orderCode || '').trim().toUpperCase();
   const cleanToken = String(statusToken || '').trim();
   if (!cleanCode || !cleanToken) {
-    throw new SupabaseAdminError('MISSING_PARAMS', 'Code et jeton requis.', 400);
+    throw new DatabaseAdminError('MISSING_PARAMS', 'Code et jeton requis.', 400);
   }
 
-  const rows = await supabaseRest<MoOrderRecord[]>(
-    `mo_orders?order_code=eq.${encodeURIComponent(cleanCode)}&select=*&limit=1`
+  const row = await pbFirstOrNull<PbOrderRow>(
+    'mo_orders',
+    `order_code='${pbEscape(cleanCode)}'`
   );
-  const order = rows[0];
-  if (!order) {
-    throw new SupabaseAdminError('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
+  if (!row) {
+    throw new DatabaseAdminError('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
   }
 
+  const order = mapOrderRow(row);
   const actualBuf = Buffer.from(cleanToken);
   const expectedBuf = Buffer.from(order.status_token || '');
   if (actualBuf.length !== expectedBuf.length || !timingSafeEqual(actualBuf, expectedBuf)) {
-    throw new SupabaseAdminError('INVALID_TOKEN', 'Accès refusé à cette commande.', 403);
+    throw new DatabaseAdminError('INVALID_TOKEN', 'Accès refusé à cette commande.', 403);
   }
 
   let clubMemberCode: string | null = null;
   let clubPointsBalance: number | null = null;
   if (order.club_member_id) {
-    const members = await supabaseRest<Array<Pick<MoClubMember, 'member_code' | 'points_balance'>>>(
-      `mo_club_members?id=eq.${encodeURIComponent(
-        order.club_member_id
-      )}&select=member_code,points_balance&limit=1`
+    const member = await pbGetOne<{ member_code: string; points_balance: number }>(
+      'mo_club_members',
+      order.club_member_id
     );
-    if (members[0]) {
-      clubMemberCode = members[0].member_code;
-      clubPointsBalance = members[0].points_balance;
+    if (member) {
+      clubMemberCode = member.member_code;
+      clubPointsBalance = Number(member.points_balance || 0);
     }
   }
 
@@ -283,50 +405,69 @@ export async function listStaffOrders(branchScope: string | null): Promise<{
     revenue24hDzd: number;
   };
 }> {
-  const scopeFilter = branchScope ? `branch_id=eq.${encodeURIComponent(branchScope)}&` : '';
-  const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const scopeClause = branchScope ? `branch_id='${pbEscape(branchScope)}' && ` : '';
+  const since24hPb = toPbDate(new Date(Date.now() - 24 * 60 * 60 * 1000));
 
-  const [activeRows, recentDoneRows] = await Promise.all([
-    supabaseRest<MoOrderRecord[]>(
-      `mo_orders?${scopeFilter}status=in.(pending,calling,accepted)&select=id,order_code,branch_id,customer_name,customer_phone_e164,customer_address,customer_note,items,total_dzd,status,club_opt_in,club_member_id,points_awarded,calling_started_at,accepted_at,completed_at,rejected_at,handled_by,handled_by_name,rejection_reason,created_at,updated_at&order=created_at.asc&limit=120`
-    ),
-    supabaseRest<MoOrderRecord[]>(
-      `mo_orders?${scopeFilter}status=in.(completed,rejected)&created_at=gte.${encodeURIComponent(
-        since24h
-      )}&select=id,order_code,branch_id,customer_name,customer_phone_e164,customer_address,customer_note,items,total_dzd,status,club_opt_in,club_member_id,points_awarded,calling_started_at,accepted_at,completed_at,rejected_at,handled_by,handled_by_name,rejection_reason,created_at,updated_at&order=updated_at.desc&limit=50`
-    )
+  const [activeRes, recentDoneRes] = await Promise.all([
+    pbList<PbOrderRow>('mo_orders', {
+      filter: `${scopeClause}(status='pending' || status='calling' || status='accepted')`,
+      sort: 'created',
+      page: 1,
+      perPage: 120,
+      skipTotal: true
+    }),
+    pbList<PbOrderRow>('mo_orders', {
+      filter: `${scopeClause}(status='completed' || status='rejected') && created>='${pbEscape(
+        since24hPb
+      )}'`,
+      sort: '-updated',
+      page: 1,
+      perPage: 50,
+      skipTotal: true
+    })
   ]);
 
+  const activeRows = (activeRes.items || []).map(mapOrderRow);
+  const recentDoneRows = (recentDoneRes.items || []).map(mapOrderRow);
   const combined = [...activeRows, ...recentDoneRows];
 
-  // Batch enrich linked MO CLUB member points
   const memberIds = Array.from(
     new Set(combined.map((o) => o.club_member_id).filter((id): id is string => Boolean(id)))
   );
-  const memberMap = new Map<string, { member_code: string; points_balance: number; visits_count: number }>();
+  const memberMap = new Map<
+    string,
+    { member_code: string; points_balance: number; visits_count: number }
+  >();
 
   if (memberIds.length > 0) {
-    const safeIds = memberIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+    const safeIds = memberIds.filter((id) => isValidRecordId(id));
     if (safeIds.length > 0) {
-      const members = await supabaseRest<
-        Array<Pick<MoClubMember, 'id' | 'member_code' | 'points_balance' | 'visits_count'>>
-      >(
-        `mo_club_members?id=in.(${safeIds.join(',')})&select=id,member_code,points_balance,visits_count`
-      );
+      const idFilter = safeIds.map((id) => `id='${pbEscape(id)}'`).join(' || ');
+      const members = await pbListAll<{
+        id: string;
+        member_code: string;
+        points_balance: number;
+        visits_count: number;
+      }>('mo_club_members', {
+        filter: idFilter,
+        fields: 'id,member_code,points_balance,visits_count'
+      });
       for (const m of members) {
         memberMap.set(m.id, {
           member_code: m.member_code,
-          points_balance: m.points_balance,
-          visits_count: m.visits_count
+          points_balance: Number(m.points_balance || 0),
+          visits_count: Number(m.visits_count || 0)
         });
       }
     }
   }
 
-  const orders: StaffOrderView[] = combined.map((row) => ({
-    ...row,
-    clubMember: row.club_member_id ? memberMap.get(row.club_member_id) || null : null
-  }));
+  const orders: StaffOrderView[] = combined.map(
+    ({ status_token: _omitToken, client_ip: _omitIp, ...row }) => ({
+      ...row,
+      clubMember: row.club_member_id ? memberMap.get(row.club_member_id) || null : null
+    })
+  );
 
   const pendingCount = activeRows.filter((o) => o.status === 'pending').length;
   const callingCount = activeRows.filter((o) => o.status === 'calling').length;
@@ -359,92 +500,102 @@ export async function transitionStaffOrder(input: {
   walletSync: { synced: boolean; reason?: string } | null;
   autoEnrolled: boolean;
 }> {
-  const existingRows = await supabaseRest<MoOrderRecord[]>(
-    `mo_orders?id=eq.${encodeURIComponent(input.orderId)}&select=*&limit=1`
-  );
-  const current = existingRows[0];
-  if (!current) {
-    throw new SupabaseAdminError('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
+  const existingRow = await pbGetOne<PbOrderRow>('mo_orders', input.orderId);
+  if (!existingRow) {
+    throw new DatabaseAdminError('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
   }
+  const current = mapOrderRow(existingRow);
+
   if (input.branchScope && current.branch_id !== input.branchScope) {
-    throw new SupabaseAdminError(
+    throw new DatabaseAdminError(
       'BRANCH_FORBIDDEN',
       'Vous ne pouvez gérer que les commandes de votre agence.',
       403
     );
   }
 
-  const rpcRes = await supabaseRest<{
-    order: MoOrderRecord;
-    club: { member: MoClubMember } | null;
-    auto_enrolled?: boolean;
-  }>('rpc/mo_order_transition', {
-    method: 'POST',
-    body: JSON.stringify({
-      p_order_id: input.orderId,
-      p_next_status: input.nextStatus,
-      p_staff_id: input.staffId,
-      p_staff_name: input.staffName,
-      p_branch_scope: input.branchScope,
-      p_rejection_reason: input.rejectionReason || null,
-      p_club_member_id: current.club_opt_in ? current.club_member_id : null
-    })
-  });
+  // Enforce strict order lifecycle transitions
+  const allowedNext: Record<OrderStatus, OrderStatus[]> = {
+    pending: ['calling', 'accepted', 'rejected'],
+    calling: ['pending', 'accepted', 'rejected'],
+    accepted: ['completed', 'rejected'],
+    completed: [],
+    rejected: []
+  };
 
-  let finalOrder = rpcRes.order;
-  let clubResultMember: MoClubMember | null = rpcRes.club?.member || null;
-  let autoEnrolled = Boolean(rpcRes.auto_enrolled);
+  if (!allowedNext[current.status]?.includes(input.nextStatus)) {
+    throw new DatabaseAdminError(
+      'INVALID_TRANSITION',
+      'Cette commande a déjà été mise à jour.',
+      409
+    );
+  }
 
-  // Pre-003 fallback: only enroll AFTER mo_order_transition succeeds (prevents orphaned accounts on 409/403)
-  if (
-    typeof rpcRes.auto_enrolled === 'undefined' &&
-    input.nextStatus === 'completed' &&
-    finalOrder.points_awarded === 0 &&
-    finalOrder.club_opt_in
-  ) {
-    const enrolled = await createMemberWithWelcome({
-      fullName: finalOrder.customer_name,
-      phoneE164: finalOrder.customer_phone_e164,
-      branchId: finalOrder.branch_id
-    });
-    autoEnrolled = !enrolled.isExisting;
+  const nowIso = new Date().toISOString();
+  const patch: Record<string, unknown> = {
+    status: input.nextStatus,
+    handled_by: input.staffId || current.handled_by || '',
+    handled_by_name: input.staffName?.trim() || current.handled_by_name || ''
+  };
 
-    const txRes = await applyMemberTransaction({
-      memberId: enrolled.member.id,
-      txType: 'earn',
-      pointsDelta: finalOrder.total_dzd,
-      amountDzd: finalOrder.total_dzd,
-      branchId: finalOrder.branch_id,
-      note: `Commande livrée ${finalOrder.order_code}`,
-      staffId: input.staffId,
-      staffName: input.staffName,
-      orderId: finalOrder.id,
-      idempotencyKey: `order_complete:${finalOrder.id}`
-    });
-    clubResultMember = txRes.member;
-
-    try {
-      const patched = await supabaseRest<MoOrderRecord[]>(
-        `mo_orders?id=eq.${encodeURIComponent(finalOrder.id)}`,
-        {
-          method: 'PATCH',
-          headers: { Prefer: 'return=representation' },
-          body: JSON.stringify({
-            club_member_id: txRes.member.id,
-            points_awarded: finalOrder.total_dzd,
-            updated_at: new Date().toISOString()
-          })
-        }
-      );
-      if (patched[0]) finalOrder = patched[0];
-    } catch {
-      finalOrder = {
-        ...finalOrder,
-        club_member_id: txRes.member.id,
-        points_awarded: finalOrder.total_dzd
-      };
+  if (input.nextStatus === 'calling') {
+    patch.calling_started_at = current.calling_started_at || nowIso;
+  } else if (input.nextStatus === 'pending') {
+    patch.calling_started_at = '';
+  } else if (input.nextStatus === 'accepted') {
+    patch.accepted_at = current.accepted_at || nowIso;
+  } else if (input.nextStatus === 'completed') {
+    patch.completed_at = nowIso;
+  } else if (input.nextStatus === 'rejected') {
+    patch.rejected_at = nowIso;
+    if (input.rejectionReason?.trim()) {
+      patch.rejection_reason = input.rejectionReason.trim();
     }
   }
+
+  let clubResultMember: MoClubMember | null = null;
+  let autoEnrolled = false;
+
+  if (input.nextStatus === 'completed' && current.points_awarded === 0 && current.club_opt_in) {
+    let targetMember: MoClubMember | null = null;
+    if (current.club_member_id) {
+      const m = await pbGetOne<Parameters<typeof mapMemberRecord>[0]>(
+        'mo_club_members',
+        current.club_member_id
+      );
+      if (m) targetMember = mapMemberRecord(m);
+    }
+
+    if (!targetMember) {
+      const enrolled = await createMemberWithWelcome({
+        fullName: current.customer_name,
+        phoneE164: current.customer_phone_e164,
+        branchId: current.branch_id
+      });
+      targetMember = enrolled.member;
+      autoEnrolled = !enrolled.isExisting;
+    }
+
+    const txRes = await applyMemberTransaction({
+      memberId: targetMember.id,
+      txType: 'earn',
+      pointsDelta: current.total_dzd,
+      amountDzd: current.total_dzd,
+      branchId: current.branch_id,
+      note: `Commande livrée ${current.order_code}`,
+      staffId: input.staffId,
+      staffName: input.staffName,
+      orderId: current.id,
+      idempotencyKey: `order_complete:${current.id}`
+    });
+
+    clubResultMember = txRes.member;
+    patch.club_member_id = txRes.member.id;
+    patch.points_awarded = current.total_dzd;
+  }
+
+  const updatedRaw = await pbUpdate<PbOrderRow>('mo_orders', current.id, patch);
+  const finalOrder = mapOrderRow(updatedRaw);
 
   let walletSync: { synced: boolean; reason?: string } | null = null;
   let clubMember: StaffOrderView['clubMember'] = null;
@@ -459,15 +610,16 @@ export async function transitionStaffOrder(input: {
       walletSync = await syncGoogleWalletPoints(clubResultMember);
     }
   } else if (finalOrder.club_member_id) {
-    const members = await supabaseRest<
-      Array<Pick<MoClubMember, 'member_code' | 'points_balance' | 'visits_count'>>
-    >(
-      `mo_club_members?id=eq.${encodeURIComponent(
-        finalOrder.club_member_id
-      )}&select=member_code,points_balance,visits_count&limit=1`
+    const member = await pbGetOne<Parameters<typeof mapMemberRecord>[0]>(
+      'mo_club_members',
+      finalOrder.club_member_id
     );
-    if (members[0]) {
-      clubMember = members[0];
+    if (member) {
+      clubMember = {
+        member_code: member.member_code,
+        points_balance: Number(member.points_balance || 0),
+        visits_count: Number(member.visits_count || 0)
+      };
     }
   }
 
@@ -482,40 +634,52 @@ export async function transitionStaffOrder(input: {
 export async function findRecentCompletedDeliveryOrder(
   phoneE164: string,
   hours = 3
-): Promise<Pick<MoOrderRecord, 'id' | 'order_code' | 'total_dzd' | 'points_awarded' | 'completed_at' | 'branch_id'> | null> {
+): Promise<
+  Pick<
+    MoOrderRecord,
+    'id' | 'order_code' | 'total_dzd' | 'points_awarded' | 'completed_at' | 'branch_id'
+  > | null
+> {
   const cutoffIso = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
-  const rows = await supabaseRest<
-    Array<
-      Pick<
-        MoOrderRecord,
-        'id' | 'order_code' | 'total_dzd' | 'points_awarded' | 'completed_at' | 'branch_id'
-      >
-    >
-  >(
-    `mo_orders?customer_phone_e164=eq.${encodeURIComponent(
-      phoneE164
-    )}&status=eq.completed&completed_at=gte.${encodeURIComponent(
+  const row = await pbFirstOrNull<PbOrderRow>(
+    'mo_orders',
+    `customer_phone_e164='${pbEscape(phoneE164)}' && status='completed' && completed_at>='${pbEscape(
       cutoffIso
-    )}&select=id,order_code,total_dzd,points_awarded,completed_at,branch_id&order=completed_at.desc&limit=1`
+    )}'`,
+    '-completed_at'
   );
-  return rows[0] || null;
+  if (!row) return null;
+  const mapped = mapOrderRow(row);
+  return {
+    id: mapped.id,
+    order_code: mapped.order_code,
+    total_dzd: mapped.total_dzd,
+    points_awarded: mapped.points_awarded,
+    completed_at: mapped.completed_at,
+    branch_id: mapped.branch_id
+  };
 }
 
 export async function findStaffUserByUsername(username: string): Promise<MoStaffUserRecord | null> {
   const clean = String(username || '').trim().toLowerCase();
   if (!clean) return null;
-  const rows = await supabaseRest<MoStaffUserRecord[]>(
-    `mo_staff_users?username=eq.${encodeURIComponent(clean)}&select=*&limit=1`
+  const row = await pbFirstOrNull<PbStaffUserRow>(
+    'mo_staff_users',
+    `username='${pbEscape(clean)}'`
   );
-  return rows[0] || null;
+  return row ? mapStaffRow(row) : null;
 }
 
 export async function listStaffUsers(): Promise<
   Array<Omit<MoStaffUserRecord, 'password_hash'>>
 > {
-  return supabaseRest<Array<Omit<MoStaffUserRecord, 'password_hash'>>>(
-    'mo_staff_users?select=id,username,display_name,role,branch_id,is_active,created_at,updated_at&order=role.desc,username.asc'
-  );
+  const rows = await pbListAll<PbStaffUserRow>('mo_staff_users', {
+    sort: '-role,username'
+  });
+  return rows.map((row) => {
+    const { password_hash: _omit, ...safe } = mapStaffRow(row);
+    return safe;
+  });
 }
 
 export async function updateStaffUser(input: {
@@ -523,10 +687,10 @@ export async function updateStaffUser(input: {
   newPassword?: string;
   isActive?: boolean;
 }): Promise<Omit<MoStaffUserRecord, 'password_hash'>> {
-  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  const patch: Record<string, unknown> = {};
   if (typeof input.newPassword === 'string' && input.newPassword.length > 0) {
     if (input.newPassword.length < 6 || input.newPassword.length > 64) {
-      throw new SupabaseAdminError(
+      throw new DatabaseAdminError(
         'INVALID_PASSWORD',
         'Le mot de passe doit contenir entre 6 et 64 caractères.',
         400
@@ -538,17 +702,8 @@ export async function updateStaffUser(input: {
     patch.is_active = input.isActive;
   }
 
-  const updated = await supabaseRest<Array<Omit<MoStaffUserRecord, 'password_hash'>>>(
-    `mo_staff_users?id=eq.${encodeURIComponent(input.userId)}&select=id,username,display_name,role,branch_id,is_active,created_at,updated_at`,
-    {
-      method: 'PATCH',
-      headers: { Prefer: 'return=representation' },
-      body: JSON.stringify(patch)
-    }
-  );
-  if (!updated[0]) {
-    throw new SupabaseAdminError('USER_NOT_FOUND', 'Utilisateur introuvable.', 404);
-  }
+  const updated = await pbUpdate<PbStaffUserRow>('mo_staff_users', input.userId, patch);
   invalidateStaffUserCache(input.userId);
-  return updated[0];
+  const { password_hash: _omit, ...safe } = mapStaffRow(updated);
+  return safe;
 }
