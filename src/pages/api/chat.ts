@@ -347,12 +347,47 @@ const CHAT_RESPONSE_SCHEMA = {
   }
 } as const;
 
+const TRANSCRIBE_RESPONSE_SCHEMA = {
+  type: 'json_schema',
+  json_schema: {
+    name: 'mo_assistant_transcript',
+    strict: true,
+    schema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['transcript'],
+      properties: {
+        transcript: { type: 'string' }
+      }
+    }
+  }
+} as const;
+
+function parseTranscriptResponse(rawContent: string): string {
+  const cleaned = stripMarkdownCodeFences(rawContent);
+  for (const candidate of extractBalancedJsonObjects(cleaned).reverse()) {
+    try {
+      const obj = JSON.parse(candidate) as Record<string, unknown>;
+      if (typeof obj?.transcript === 'string') {
+        return obj.transcript.trim().slice(0, 1000);
+      }
+    } catch {
+      // Try next candidate
+    }
+  }
+  const plain = stripEmbeddedJson(cleaned)
+    .replace(/^["'“«]+|["'”»]+$/g, '')
+    .trim();
+  return plain.slice(0, 1000);
+}
+
 async function executeOpenRouterRequest(
   apiKey: string,
   model: string,
   messages: OpenRouterMessage[],
   responseFormat: unknown,
-  timeoutMs: number
+  timeoutMs: number,
+  options?: { temperature?: number; maxTokens?: number }
 ): Promise<{ ok: boolean; content?: string; status: number; error?: string }> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -370,8 +405,8 @@ async function executeOpenRouterRequest(
       body: JSON.stringify({
         model,
         messages,
-        temperature: 0.65,
-        max_tokens: 800,
+        temperature: options?.temperature ?? 0.65,
+        max_tokens: options?.maxTokens ?? 800,
         response_format: responseFormat
       })
     });
@@ -404,19 +439,29 @@ async function callOpenRouter(
   apiKey: string,
   model: string,
   messages: OpenRouterMessage[],
-  timeoutMs = 15_000
+  timeoutMs = 15_000,
+  schema: unknown = CHAT_RESPONSE_SCHEMA,
+  options?: { temperature?: number; maxTokens?: number }
 ): Promise<{ ok: boolean; content?: string; status: number; error?: string }> {
   const primaryAttempt = await executeOpenRouterRequest(
     apiKey,
     model,
     messages,
-    CHAT_RESPONSE_SCHEMA,
-    timeoutMs
+    schema,
+    timeoutMs,
+    options
   );
   if (primaryAttempt.ok) return primaryAttempt;
 
   if (primaryAttempt.status === 400 || primaryAttempt.status === 422) {
-    return executeOpenRouterRequest(apiKey, model, messages, { type: 'json_object' }, timeoutMs);
+    return executeOpenRouterRequest(
+      apiKey,
+      model,
+      messages,
+      { type: 'json_object' },
+      timeoutMs,
+      options
+    );
   }
 
   return primaryAttempt;
@@ -456,9 +501,9 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     );
   }
 
-  let body: { messages?: unknown; lang?: unknown; audio?: unknown };
+  let body: { messages?: unknown; lang?: unknown; audio?: unknown; mode?: unknown };
   try {
-    body = (await request.json()) as { messages?: unknown; lang?: unknown; audio?: unknown };
+    body = (await request.json()) as { messages?: unknown; lang?: unknown; audio?: unknown; mode?: unknown };
   } catch {
     return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
       status: 400,
@@ -505,6 +550,73 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       );
     }
     audioPayload = { data: cleanedData, format };
+  }
+
+  const primaryModel = getServerEnv('OPENROUTER_MODEL').trim() || 'google/gemini-2.5-flash';
+
+  if (body.mode === 'transcribe') {
+    if (!audioPayload) {
+      return new Response(
+        JSON.stringify({ error: 'Audio payload is required', code: 'INVALID_AUDIO' }),
+        { status: 400, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    const transcribeModels = Array.from(
+      new Set([primaryModel, 'google/gemini-3.5-flash-lite', 'qwen/qwen3.8-omni-flash'])
+    );
+    const transcribeMessages: OpenRouterMessage[] = [
+      {
+        role: 'system',
+        content:
+          'You are a verbatim audio transcription engine for Algerian pizza restaurant customers (French, Algerian Darija in Latin or Arabic script, Arabic, English). Output ONLY a raw JSON object {"transcript":"..."} with no markdown. Transcribe faithfully in the exact spoken language/dialect without translating, answering, or adding commentary. If there is no clear speech or only silence/noise, set "transcript" to "".'
+      },
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'text',
+            text: `UI language hint: ${lang}. Transcribe the speech in this voice note into {"transcript":"..."}.`
+          },
+          {
+            type: 'input_audio',
+            input_audio: { data: audioPayload.data, format: audioPayload.format }
+          }
+        ]
+      }
+    ];
+
+    let txCompletion: { ok: boolean; content?: string; status: number; error?: string } = {
+      ok: false,
+      status: 502
+    };
+    for (const model of transcribeModels) {
+      txCompletion = await callOpenRouter(
+        apiKey,
+        model,
+        transcribeMessages,
+        18_000,
+        TRANSCRIBE_RESPONSE_SCHEMA,
+        { temperature: 0.1, maxTokens: 260 }
+      );
+      if (txCompletion.ok && txCompletion.content) break;
+    }
+
+    if (!txCompletion.ok || !txCompletion.content) {
+      return new Response(
+        JSON.stringify({
+          error: 'Transcription momentanément indisponible. Réessayez.',
+          code: 'UPSTREAM_ERROR'
+        }),
+        { status: 502, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    const transcript = parseTranscriptResponse(txCompletion.content);
+    return new Response(JSON.stringify({ transcript }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+    });
   }
 
   if (!audioPayload && (!Array.isArray(body.messages) || body.messages.length === 0)) {
@@ -564,7 +676,6 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     sanitizedMessages.pop();
   }
 
-  const primaryModel = getServerEnv('OPENROUTER_MODEL').trim() || 'google/gemini-2.5-flash';
   const candidateModels = Array.from(
     new Set(
       audioPayload

@@ -19,7 +19,8 @@ import {
   Play,
   Pause,
   Maximize2,
-  Minimize2
+  Minimize2,
+  Loader2
 } from 'lucide-react';
 import { LangContext } from './App.jsx';
 import { locales } from './locales.js';
@@ -205,6 +206,7 @@ export default function ChatDrawer({
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isListeningVoice, setIsListeningVoice] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSec, setRecordingSec] = useState(0);
@@ -365,6 +367,7 @@ export default function ChatDrawer({
     setInput('');
     setErrorMsg('');
     setIsListeningVoice(false);
+    setIsTranscribing(false);
     setMessages([
       {
         id: 'welcome',
@@ -380,7 +383,7 @@ export default function ChatDrawer({
 
   const sendMessage = async (rawText) => {
     const text = String(rawText || '').trim();
-    if (!text || isLoading || isRecording) return;
+    if (!text || isLoading || isRecording || isTranscribing) return;
 
     const userMsg = { id: `user-${Date.now()}`, role: 'user', content: text };
     const nextThread = [...messagesRef.current, userMsg];
@@ -495,6 +498,61 @@ export default function ChatDrawer({
     }
   };
 
+  const transcribeVoiceNote = async (blob, format, durationSec) => {
+    setErrorMsg('');
+    setIsTranscribing(true);
+    trackEvent('chat_voice_transcribe', { lang, duration_sec: durationSec, format });
+
+    try {
+      const base64 = await blobToBase64(blob);
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'transcribe',
+          lang,
+          audio: { data: base64, format, durationSec }
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || chatT.error);
+        return;
+      }
+
+      const cleanTranscript =
+        typeof data.transcript === 'string' && data.transcript.trim() ? data.transcript.trim() : '';
+
+      if (!cleanTranscript) {
+        setErrorMsg(chatT.voiceNoSpeech);
+        return;
+      }
+
+      setInput((prev) => {
+        const trimmed = prev.trim();
+        return trimmed ? `${trimmed} ${cleanTranscript}` : cleanTranscript;
+      });
+
+      requestAnimationFrame(() => {
+        const el = textareaRef.current;
+        if (el) {
+          el.focus();
+          const len = el.value.length;
+          try {
+            el.setSelectionRange(len, len);
+          } catch {
+            // Ignore selection errors on unsupported elements
+          }
+        }
+      });
+    } catch {
+      setErrorMsg(chatT.error);
+    } finally {
+      setIsTranscribing(false);
+    }
+  };
+
   const finishRecording = (action) => {
     recordActionRef.current = action;
     const recorder = mediaRecorderRef.current;
@@ -512,7 +570,7 @@ export default function ChatDrawer({
   };
 
   const startRecording = async () => {
-    if (isLoading || isRecording) return;
+    if (isLoading || isRecording || isTranscribing) return;
     setErrorMsg('');
 
     if (!canRecordAudio) {
@@ -625,6 +683,11 @@ export default function ChatDrawer({
       const blob = new Blob(chunks, { type: actualMime });
       if (elapsedMs < MIN_VOICE_MS || blob.size < 400) {
         setErrorMsg(chatT.voiceTooShort);
+        return;
+      }
+
+      if (action === 'transcribe') {
+        transcribeVoiceNote(blob, inferAudioFormat(actualMime), durationSec);
         return;
       }
 
@@ -1077,7 +1140,14 @@ export default function ChatDrawer({
                 <Trash2 className="w-4 h-4" aria-hidden="true" />
               </button>
 
-              <div className="flex-1 min-w-0 min-h-[44px] px-3 rounded-lg bg-[#15110D] text-[#FBFAF7] flex items-center justify-between gap-2.5">
+              <button
+                type="button"
+                data-chat-voice-transcribe="true"
+                onClick={() => finishRecording('transcribe')}
+                aria-label={chatT.voiceTranscribeTitle}
+                title={chatT.voiceTranscribeTitle}
+                className="flex-1 min-w-0 min-h-[44px] px-3 rounded-lg bg-[#15110D] hover:bg-[#231D17] text-[#FBFAF7] flex items-center justify-between gap-2 transition-[transform,background-color] duration-150 ease-out active:scale-[0.98] cursor-pointer"
+              >
                 <div className="flex items-center gap-2 min-w-0">
                   <span
                     className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0"
@@ -1095,13 +1165,18 @@ export default function ChatDrawer({
                   <span className="sr-only">{chatT.voiceRecording}</span>
                 </div>
 
-                <span
-                  dir="ltr"
-                  className="font-mono text-[13px] font-bold tabular-nums text-[#F4BC2E] shrink-0"
-                >
-                  {formatVoiceDuration(recordingSec)} / 0:30
-                </span>
-              </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="px-2 py-0.5 rounded bg-white/10 text-[11px] font-sans font-bold uppercase tracking-wider text-[#FBFAF7]/90">
+                    {chatT.voiceTranscribeTap}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="font-mono text-[13px] font-bold tabular-nums text-[#F4BC2E]"
+                  >
+                    {formatVoiceDuration(recordingSec)} / 0:30
+                  </span>
+                </div>
+              </button>
 
               <button
                 type="button"
@@ -1113,6 +1188,14 @@ export default function ChatDrawer({
               >
                 <Send className="w-4 h-4" aria-hidden="true" />
               </button>
+            </div>
+          ) : isTranscribing ? (
+            <div
+              data-chat-voice-transcribing="true"
+              className="w-full min-h-[48px] px-3.5 rounded-lg bg-[#FBFAF7] border border-[#171411]/16 flex items-center gap-2.5 text-sm font-medium text-[#3C372F]"
+            >
+              <Loader2 className="w-4 h-4 text-[#C4490B] animate-spin shrink-0" aria-hidden="true" />
+              <span>{chatT.voiceTranscribing}</span>
             </div>
           ) : (
             <>
@@ -1139,7 +1222,7 @@ export default function ChatDrawer({
                     type="button"
                     data-chat-voice-btn="true"
                     onClick={startRecording}
-                    disabled={isLoading}
+                    disabled={isLoading || isTranscribing}
                     aria-label={chatT.voiceStart}
                     title={chatT.voiceStart}
                     className="w-11 h-12 min-w-[44px] min-h-[44px] hover:bg-[#F1EEE7] disabled:opacity-40 disabled:cursor-not-allowed text-[#171411] flex items-center justify-center transition-colors cursor-pointer shrink-0 self-end"
@@ -1151,7 +1234,7 @@ export default function ChatDrawer({
 
               <button
                 type="submit"
-                disabled={!input.trim() || isLoading}
+                disabled={!input.trim() || isLoading || isTranscribing}
                 aria-label={chatT.send}
                 className="w-12 h-12 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-45 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 self-end"
               >
