@@ -11,6 +11,8 @@ async function notifyFranchiseSubmission(app: FranchiseApplicationRecord): Promi
 
   const tasks: Promise<unknown>[] = [];
 
+  const displayName = [app.civility, app.first_name, app.last_name].filter(Boolean).join(' ');
+
   if (webhookUrl) {
     tasks.push(
       fetch(webhookUrl, {
@@ -19,7 +21,7 @@ async function notifyFranchiseSubmission(app: FranchiseApplicationRecord): Promi
         body: JSON.stringify({
           event: 'franchise_application_created',
           applicationCode: app.application_code,
-          name: `${app.civility} ${app.first_name} ${app.last_name}`,
+          name: displayName,
           city: app.city,
           phone: app.phone_e164,
           email: app.email,
@@ -34,8 +36,8 @@ async function notifyFranchiseSubmission(app: FranchiseApplicationRecord): Promi
 
   if (tgToken && tgChatId) {
     const text = [
-      `🍕 Nouvelle candidature Franchise MO PIZZA (${app.application_code})`,
-      `• Candidat : ${app.civility} ${app.first_name} ${app.last_name}`,
+      `🍕 Nouvelle demande Franchise MO PIZZA (${app.application_code})`,
+      `• Contact : ${displayName}`,
       `• Ville : ${app.city}`,
       `• Tél : ${app.phone_e164}`,
       `• Local : ${app.local_status}${app.surface_area ? ` (${app.surface_area})` : ''}`
@@ -112,6 +114,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
 
   try {
     const created = await createFranchiseApplication({
+      fullName: getField('full_name'),
       civility: getField('civility'),
       lastName: getField('last_name'),
       firstName: getField('first_name'),
@@ -132,12 +135,14 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
 
     notifyFranchiseSubmission(created).catch(() => {});
 
+    const applicantName = [created.first_name, created.last_name].filter(Boolean).join(' ');
+
     return new Response(
       JSON.stringify({
         ok: true,
         applicationCode: created.application_code,
         createdAt: created.created_at,
-        applicantName: `${created.first_name} ${created.last_name}`,
+        applicantName,
         city: created.city
       }),
       { status: 201, headers: JSON_HEADERS }

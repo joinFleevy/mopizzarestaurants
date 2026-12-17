@@ -16,15 +16,15 @@ export type FranchiseStatus = 'new' | 'reviewing' | 'interview' | 'approved' | '
 export interface FranchiseApplicationRecord {
   id: string;
   application_code: string;
-  civility: 'Mademoiselle' | 'Madame' | 'Monsieur';
+  civility: 'Mademoiselle' | 'Madame' | 'Monsieur' | null;
   last_name: string;
   first_name: string;
   birth_date: string | null;
-  postal_address: string;
+  postal_address: string | null;
   city: string;
   phone_e164: string;
   email: string;
-  professional_status: 'Salarié' | 'Entrepreneur' | 'Autre';
+  professional_status: 'Salarié' | 'Entrepreneur' | 'Autre' | null;
   local_status:
     | "Propriétaire d'un local commercial"
     | "Locataire d'un local commercial"
@@ -44,15 +44,15 @@ export interface FranchiseApplicationRecord {
 interface PbFranchiseRow {
   id: string;
   application_code: string;
-  civility: 'Mademoiselle' | 'Madame' | 'Monsieur';
-  last_name: string;
+  civility?: 'Mademoiselle' | 'Madame' | 'Monsieur' | '' | null;
+  last_name?: string | null;
   first_name: string;
   birth_date?: string | null;
-  postal_address: string;
+  postal_address?: string | null;
   city: string;
   phone_e164: string;
   email: string;
-  professional_status: 'Salarié' | 'Entrepreneur' | 'Autre';
+  professional_status?: 'Salarié' | 'Entrepreneur' | 'Autre' | '' | null;
   local_status:
     | "Propriétaire d'un local commercial"
     | "Locataire d'un local commercial"
@@ -97,15 +97,15 @@ function mapFranchiseRow(row: PbFranchiseRow): FranchiseApplicationRecord {
   return {
     id: row.id,
     application_code: row.application_code,
-    civility: row.civility,
-    last_name: row.last_name,
+    civility: row.civility || null,
+    last_name: row.last_name || '',
     first_name: row.first_name,
     birth_date: row.birth_date || null,
-    postal_address: row.postal_address,
+    postal_address: row.postal_address || null,
     city: row.city,
     phone_e164: row.phone_e164,
     email: row.email,
-    professional_status: row.professional_status,
+    professional_status: row.professional_status || null,
     local_status: row.local_status,
     surface_area: row.surface_area || null,
     local_location: row.local_location || null,
@@ -164,15 +164,16 @@ async function generateNextApplicationCode(offset = 0): Promise<string> {
 }
 
 export async function createFranchiseApplication(input: {
-  civility: string;
-  lastName: string;
-  firstName: string;
+  fullName?: string;
+  civility?: string;
+  lastName?: string;
+  firstName?: string;
   birthDate?: string;
-  postalAddress: string;
+  postalAddress?: string;
   city: string;
   phoneRaw: string;
   email: string;
-  professionalStatus: string;
+  professionalStatus?: string;
   localStatus: string;
   surfaceArea?: string;
   localLocation?: string;
@@ -181,28 +182,30 @@ export async function createFranchiseApplication(input: {
   localPhoto?: File | null;
   clientIp: string;
 }): Promise<FranchiseApplicationRecord> {
-  const lastName = input.lastName.trim();
-  const firstName = input.firstName.trim();
-  const postalAddress = input.postalAddress.trim();
-  const city = input.city.trim();
-  const email = input.email.trim().toLowerCase();
+  let firstName = String(input.firstName || '').trim();
+  let lastName = String(input.lastName || '').trim();
+  const fullNameRaw = String(input.fullName || '').trim().replace(/\s+/g, ' ');
 
-  if (lastName.length < 2 || lastName.length > 60) {
-    throw new DatabaseAdminError('INVALID_LAST_NAME', 'Nom invalide (2 à 60 caractères).', 400);
+  if (fullNameRaw && !firstName) {
+    const parts = fullNameRaw.split(' ');
+    firstName = parts[0] || '';
+    lastName = parts.slice(1).join(' ');
   }
-  if (firstName.length < 2 || firstName.length > 60) {
-    throw new DatabaseAdminError('INVALID_FIRST_NAME', 'Prénom invalide (2 à 60 caractères).', 400);
+
+  const combinedName = [firstName, lastName].filter(Boolean).join(' ').trim();
+  if (combinedName.length < 2 || combinedName.length > 100) {
+    throw new DatabaseAdminError('INVALID_NAME', 'Nom complet invalide (2 à 100 caractères).', 400);
   }
-  if (!VALID_CIVILITIES.has(input.civility)) {
+
+  const civility = String(input.civility || '').trim();
+  if (civility && !VALID_CIVILITIES.has(civility)) {
     throw new DatabaseAdminError('INVALID_CIVILITY', 'Civilité invalide.', 400);
   }
-  if (postalAddress.length < 3 || postalAddress.length > 200) {
-    throw new DatabaseAdminError(
-      'INVALID_ADDRESS',
-      'Adresse postale requise (3 à 200 caractères).',
-      400
-    );
-  }
+
+  const postalAddress = String(input.postalAddress || '').trim().slice(0, 200);
+  const city = String(input.city || '').trim();
+  const email = String(input.email || '').trim().toLowerCase();
+
   if (city.length < 2 || city.length > 80) {
     throw new DatabaseAdminError('INVALID_CITY', 'Ville / Wilaya requise.', 400);
   }
@@ -216,11 +219,16 @@ export async function createFranchiseApplication(input: {
     );
   }
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
-    throw new DatabaseAdminError('INVALID_EMAIL', 'Adresse e-mail invalide.', 400);
+  if (!/^[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email) || email.length > 120) {
+    throw new DatabaseAdminError(
+      'INVALID_EMAIL',
+      'Adresse e-mail invalide (ex : nom@domaine.com).',
+      400
+    );
   }
 
-  if (!VALID_PROF_STATUSES.has(input.professionalStatus)) {
+  const professionalStatus = String(input.professionalStatus || '').trim();
+  if (professionalStatus && !VALID_PROF_STATUSES.has(professionalStatus)) {
     throw new DatabaseAdminError('INVALID_PROF_STATUS', 'Situation professionnelle invalide.', 400);
   }
   if (!VALID_LOCAL_STATUSES.has(input.localStatus)) {
@@ -252,15 +260,15 @@ export async function createFranchiseApplication(input: {
     const applicationCode = await generateNextApplicationCode(attempt);
     const fd = new FormData();
     fd.set('application_code', applicationCode);
-    fd.set('civility', input.civility);
-    fd.set('last_name', lastName);
-    fd.set('first_name', firstName);
+    if (civility) fd.set('civility', civility);
+    fd.set('last_name', lastName.slice(0, 60));
+    fd.set('first_name', firstName.slice(0, 60));
     fd.set('birth_date', (input.birthDate || '').trim().slice(0, 32));
     fd.set('postal_address', postalAddress);
     fd.set('city', city);
     fd.set('phone_e164', phoneE164);
     fd.set('email', email);
-    fd.set('professional_status', input.professionalStatus);
+    if (professionalStatus) fd.set('professional_status', professionalStatus);
     fd.set('local_status', input.localStatus);
     fd.set('surface_area', (input.surfaceArea || '').trim().slice(0, 60));
     fd.set('local_location', (input.localLocation || '').trim().slice(0, 140));

@@ -69,20 +69,12 @@ export const FranchisePage = () => {
   const [conceptTab, setConceptTab] = useState('v1');
   const [lightboxIndex, setLightboxIndex] = useState(null);
 
-  // Form state
-  const [lastName, setLastName] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [civility, setCivility] = useState('Monsieur');
-  const [birthDate, setBirthDate] = useState('');
-  const [postalAddress, setPostalAddress] = useState('');
+  // Slim demand form state
+  const [fullName, setFullName] = useState('');
   const [city, setCity] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [professionalStatus, setProfessionalStatus] = useState('Entrepreneur');
   const [localStatus, setLocalStatus] = useState("Propriétaire d'un local commercial");
-  const [surfaceArea, setSurfaceArea] = useState('');
-  const [localLocation, setLocalLocation] = useState('');
-  const [investmentDzd, setInvestmentDzd] = useState('');
   const [projectDescription, setProjectDescription] = useState('');
   const [localPhoto, setLocalPhoto] = useState(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState('');
@@ -173,7 +165,7 @@ export const FranchisePage = () => {
 
   const validateField = (name, val) => {
     const v = String(val ?? '').trim();
-    if (name === 'last_name' || name === 'first_name' || name === 'postal_address' || name === 'city') {
+    if (name === 'full_name' || name === 'city') {
       return v.length >= 2 ? '' : t.form.errors.required;
     }
     if (name === 'phone') {
@@ -186,7 +178,7 @@ export const FranchisePage = () => {
     }
     if (name === 'email') {
       if (!v) return t.form.errors.required;
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return t.form.errors.email;
+      if (!/^[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(v)) return t.form.errors.email;
       return '';
     }
     return '';
@@ -256,9 +248,7 @@ export const FranchisePage = () => {
     setServerError('');
 
     const valuesMap = {
-      last_name: lastName,
-      first_name: firstName,
-      postal_address: postalAddress,
+      full_name: fullName,
       city,
       phone,
       email
@@ -276,9 +266,7 @@ export const FranchisePage = () => {
 
     setFieldErrors(nextErrors);
     setTouchedFields({
-      last_name: true,
-      first_name: true,
-      postal_address: true,
+      full_name: true,
       city: true,
       phone: true,
       email: true
@@ -296,19 +284,11 @@ export const FranchisePage = () => {
     setIsSubmitting(true);
     try {
       const fd = new FormData();
-      fd.set('last_name', lastName.trim());
-      fd.set('first_name', firstName.trim());
-      fd.set('civility', civility);
-      fd.set('birth_date', birthDate);
-      fd.set('postal_address', postalAddress.trim());
+      fd.set('full_name', fullName.trim());
       fd.set('city', city.trim());
       fd.set('phone', phone.trim());
       fd.set('email', email.trim());
-      fd.set('professional_status', professionalStatus);
       fd.set('local_status', localStatus);
-      fd.set('surface_area', surfaceArea.trim());
-      fd.set('local_location', localLocation.trim());
-      fd.set('investment_dzd', investmentDzd.trim());
       fd.set('project_description', projectDescription.trim());
       fd.set('website_url', honeypot);
       if (localPhoto) {
@@ -319,21 +299,30 @@ export const FranchisePage = () => {
         method: 'POST',
         body: fd
       });
-      const data = await res.json();
+
+      const rawText = await res.text();
+      let data = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        data = null;
+      }
+
       if (!res.ok) {
-        setServerError(data.error || 'Erreur lors de l’envoi du formulaire.');
-        setLiveAnnouncement(data.error || 'Erreur lors de l’envoi du formulaire.');
+        const errMsg = data?.error || t.form.errors.server;
+        setServerError(errMsg);
+        setLiveAnnouncement(errMsg);
         return;
       }
 
       setSubmittedReceipt({
-        applicationCode: data.applicationCode,
-        applicantName: data.applicantName,
-        city: data.city
+        applicationCode: data?.applicationCode || '',
+        applicantName: data?.applicantName || fullName.trim(),
+        city: data?.city || city.trim()
       });
-      setLiveAnnouncement(`${t.form.success.title} (${data.applicationCode})`);
+      setLiveAnnouncement(`${t.form.success.title} (${data?.applicationCode || ''})`);
     } catch {
-      const msg = 'Impossible de joindre le serveur. Vérifiez votre connexion.';
+      const msg = t.form.errors.network;
       setServerError(msg);
       setLiveAnnouncement(msg);
     } finally {
@@ -343,16 +332,10 @@ export const FranchisePage = () => {
 
   const resetForNew = () => {
     setSubmittedReceipt(null);
-    setLastName('');
-    setFirstName('');
-    setBirthDate('');
-    setPostalAddress('');
+    setFullName('');
     setCity('');
     setPhone('');
     setEmail('');
-    setSurfaceArea('');
-    setLocalLocation('');
-    setInvestmentDzd('');
     setProjectDescription('');
     clearPhoto();
     setTouchedFields({});
@@ -701,32 +684,34 @@ export const FranchisePage = () => {
           </div>
         </section>
 
-        {/* BAND 4: Official 15-Field Franchise Application Form */}
-        <section id="candidature" className="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 bg-[#FBFAF7]">
-          <div className="max-w-4xl mx-auto space-y-8">
-            <div className="space-y-3">
-              <h2
-                className={`font-black uppercase text-[#171411] ${
-                  isRtl
-                    ? 'text-3xl sm:text-4xl leading-[1.14]'
-                    : 'text-3xl sm:text-5xl leading-[0.94] tracking-[-0.025em]'
-                }`}
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                {t.form.heading}
-              </h2>
-              <p className="text-base text-[#3C372F] leading-relaxed max-w-[65ch]">
-                {t.form.subtitle}
-              </p>
-              <p className="text-xs font-mono font-semibold text-[#625B51]">
+        {/* BAND 4: Compact Franchise Demand Form */}
+        <section id="candidature" className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 bg-[#FBFAF7]">
+          <div className="max-w-2xl mx-auto space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+              <div className="space-y-1.5">
+                <h2
+                  className={`font-black uppercase text-[#171411] ${
+                    isRtl
+                      ? 'text-2xl sm:text-3xl leading-[1.14]'
+                      : 'text-2xl sm:text-4xl leading-[0.96] tracking-[-0.025em]'
+                  }`}
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  {t.form.heading}
+                </h2>
+                <p className="text-sm sm:text-base text-[#3C372F] leading-relaxed">
+                  {t.form.subtitle}
+                </p>
+              </div>
+              <span className="text-xs font-mono font-semibold text-[#625B51] shrink-0">
                 {t.form.requiredNote}
-              </p>
+              </span>
             </div>
 
             {submittedReceipt ? (
               <div
                 data-franchise-success="true"
-                className="rounded-2xl bg-white border border-emerald-300 p-6 sm:p-8 shadow-[0_20px_50px_rgba(23,20,17,0.08)] space-y-5"
+                className="rounded-2xl bg-white border border-emerald-300 p-6 sm:p-7 shadow-[0_16px_40px_rgba(23,20,17,0.06)] space-y-4"
               >
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold uppercase tracking-wider">
                   <Check className="w-4 h-4" aria-hidden="true" />
@@ -734,21 +719,18 @@ export const FranchisePage = () => {
                 </div>
 
                 <h3
-                  className="font-black uppercase text-2xl sm:text-3xl text-[#171411]"
+                  className="font-black uppercase text-xl sm:text-2xl text-[#171411]"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   {t.form.success.title}
                 </h3>
 
-                <div className="rounded-xl bg-[#FBFAF7] border border-[#171411]/10 p-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="rounded-xl bg-[#FBFAF7] border border-[#171411]/10 p-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <span className="block text-xs font-semibold uppercase tracking-wider text-[#625B51]">
                       {t.form.success.refLabel}
                     </span>
-                    <span
-                      className="font-mono text-2xl font-bold text-[#B8440A]"
-                      dir="ltr"
-                    >
+                    <span className="font-mono text-2xl font-bold text-[#B8440A]" dir="ltr">
                       {submittedReceipt.applicationCode}
                     </span>
                   </div>
@@ -757,21 +739,21 @@ export const FranchisePage = () => {
                   </div>
                 </div>
 
-                <p className="text-sm sm:text-base text-[#3C372F] leading-relaxed">
+                <p className="text-sm text-[#3C372F] leading-relaxed">
                   {t.form.success.subtitle}
                 </p>
 
-                <div className="flex flex-wrap items-center gap-3 pt-2">
+                <div className="flex flex-wrap items-center gap-3 pt-1">
                   <button
                     type="button"
                     onClick={resetForNew}
-                    className="min-h-[48px] px-5 py-2.5 rounded-[4px] bg-[#15110D] hover:bg-[#C4490B] text-white font-bold text-xs sm:text-sm uppercase tracking-wider cursor-pointer transition-colors"
+                    className="min-h-[44px] px-5 py-2 rounded-[4px] bg-[#15110D] hover:bg-[#C4490B] text-white font-bold text-xs uppercase tracking-wider cursor-pointer transition-colors"
                   >
                     {t.form.success.newBtn}
                   </button>
                   <a
                     href="/"
-                    className="min-h-[48px] px-5 py-2.5 rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-bold text-xs sm:text-sm uppercase tracking-wider inline-flex items-center transition-colors"
+                    className="min-h-[44px] px-5 py-2 rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-bold text-xs uppercase tracking-wider inline-flex items-center transition-colors"
                   >
                     {t.form.success.menuBtn}
                   </a>
@@ -785,7 +767,7 @@ export const FranchisePage = () => {
                 encType="multipart/form-data"
                 noValidate
                 onSubmit={handleSubmit}
-                className="rounded-2xl bg-white border border-[#171411]/12 p-5 sm:p-8 shadow-[0_12px_36px_rgba(23,20,17,0.05)] space-y-8"
+                className="rounded-2xl bg-white border border-[#171411]/12 p-5 sm:p-7 shadow-[0_12px_32px_rgba(23,20,17,0.05)] space-y-4"
               >
                 {/* Honeypot anti-bot field */}
                 <div className="sr-only" aria-hidden="true">
@@ -801,512 +783,264 @@ export const FranchisePage = () => {
                   />
                 </div>
 
-                {/* FIELDSET 1: Vos informations (8 fields) */}
-                <fieldset className="space-y-5">
-                  <legend
-                    className="font-black uppercase text-xl sm:text-2xl text-[#171411] pb-2 border-b border-[#171411]/10 w-full"
-                    style={{ fontFamily: 'var(--font-display)' }}
-                  >
-                    {t.form.sectionInfo}
+                {/* Row 1: Full Name + City */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="fr-full-name"
+                      className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1"
+                    >
+                      {t.form.fields.fullName} <span aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      id="fr-full-name"
+                      name="full_name"
+                      type="text"
+                      required
+                      autoComplete="name"
+                      enterKeyHint="next"
+                      value={fullName}
+                      aria-invalid={Boolean(fieldErrors.full_name)}
+                      aria-describedby={fieldErrors.full_name ? 'err-full-name' : undefined}
+                      onBlur={(e) => handleFieldBlur('full_name', e.target.value)}
+                      onChange={(e) => handleFieldChange('full_name', e.target.value, setFullName)}
+                      placeholder={t.form.fields.fullNamePlaceholder}
+                      className={`w-full min-h-[44px] px-3.5 py-2 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D] ${
+                        fieldErrors.full_name ? 'border-rose-600' : 'border-[#171411]/20'
+                      }`}
+                    />
+                    {fieldErrors.full_name && (
+                      <p id="err-full-name" className="mt-1 text-xs font-semibold text-rose-700 flex items-center gap-1">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{fieldErrors.full_name}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="fr-city"
+                      className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1"
+                    >
+                      {t.form.fields.city} <span aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      id="fr-city"
+                      name="city"
+                      type="text"
+                      required
+                      autoComplete="address-level2"
+                      enterKeyHint="next"
+                      value={city}
+                      aria-invalid={Boolean(fieldErrors.city)}
+                      aria-describedby={fieldErrors.city ? 'err-city' : undefined}
+                      onBlur={(e) => handleFieldBlur('city', e.target.value)}
+                      onChange={(e) => handleFieldChange('city', e.target.value, setCity)}
+                      placeholder={t.form.fields.cityPlaceholder}
+                      className={`w-full min-h-[44px] px-3.5 py-2 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D] ${
+                        fieldErrors.city ? 'border-rose-600' : 'border-[#171411]/20'
+                      }`}
+                    />
+                    {fieldErrors.city && (
+                      <p id="err-city" className="mt-1 text-xs font-semibold text-rose-700 flex items-center gap-1">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{fieldErrors.city}</span>
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Row 2: Phone + Email */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="fr-phone"
+                      className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1"
+                    >
+                      {t.form.fields.phone} <span aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      id="fr-phone"
+                      name="phone"
+                      type="tel"
+                      inputMode="tel"
+                      required
+                      autoComplete="tel"
+                      enterKeyHint="next"
+                      dir="ltr"
+                      value={phone}
+                      aria-invalid={Boolean(fieldErrors.phone)}
+                      aria-describedby={fieldErrors.phone ? 'err-phone' : undefined}
+                      onBlur={(e) => handleFieldBlur('phone', e.target.value)}
+                      onChange={(e) => handleFieldChange('phone', e.target.value, setPhone)}
+                      placeholder={t.form.fields.phonePlaceholder}
+                      className={`w-full min-h-[44px] px-3.5 py-2 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border font-mono text-base font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#ED732D] ${
+                        fieldErrors.phone ? 'border-rose-600' : 'border-[#171411]/20'
+                      }`}
+                    />
+                    {fieldErrors.phone && (
+                      <p id="err-phone" className="mt-1 text-xs font-semibold text-rose-700 flex items-center gap-1">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{fieldErrors.phone}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="fr-email"
+                      className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1"
+                    >
+                      {t.form.fields.email} <span aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      id="fr-email"
+                      name="email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      enterKeyHint="next"
+                      dir="ltr"
+                      value={email}
+                      aria-invalid={Boolean(fieldErrors.email)}
+                      aria-describedby={fieldErrors.email ? 'err-email' : undefined}
+                      onBlur={(e) => handleFieldBlur('email', e.target.value)}
+                      onChange={(e) => handleFieldChange('email', e.target.value, setEmail)}
+                      placeholder={t.form.fields.emailPlaceholder}
+                      className={`w-full min-h-[44px] px-3.5 py-2 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D] ${
+                        fieldErrors.email ? 'border-rose-600' : 'border-[#171411]/20'
+                      }`}
+                    />
+                    {fieldErrors.email && (
+                      <p id="err-email" className="mt-1 text-xs font-semibold text-rose-700 flex items-center gap-1">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{fieldErrors.email}</span>
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Row 3: Commercial Space Status (3 crisp segments) */}
+                <fieldset className="space-y-1.5">
+                  <legend className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F]">
+                    {t.form.fields.localStatus} <span aria-hidden="true">*</span>
                   </legend>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    {/* 1. Nom */}
-                    <div>
-                      <label
-                        htmlFor="fr-last-name"
-                        className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
-                      >
-                        {t.form.fields.lastName} <span aria-hidden="true">*</span>
-                      </label>
-                      <input
-                        id="fr-last-name"
-                        name="last_name"
-                        type="text"
-                        required
-                        autoComplete="family-name"
-                        enterKeyHint="next"
-                        value={lastName}
-                        aria-invalid={Boolean(fieldErrors.last_name)}
-                        aria-describedby={fieldErrors.last_name ? 'err-last-name' : undefined}
-                        onBlur={(e) => handleFieldBlur('last_name', e.target.value)}
-                        onChange={(e) => handleFieldChange('last_name', e.target.value, setLastName)}
-                        placeholder={t.form.fields.lastNamePlaceholder}
-                        className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D] ${
-                          fieldErrors.last_name ? 'border-rose-600' : 'border-[#171411]/20'
-                        }`}
-                      />
-                      {fieldErrors.last_name && (
-                        <p id="err-last-name" className="mt-1.5 text-xs font-semibold text-rose-700 flex items-center gap-1">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>{fieldErrors.last_name}</span>
-                        </p>
-                      )}
-                    </div>
-
-                    {/* 2. Prénom */}
-                    <div>
-                      <label
-                        htmlFor="fr-first-name"
-                        className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
-                      >
-                        {t.form.fields.firstName} <span aria-hidden="true">*</span>
-                      </label>
-                      <input
-                        id="fr-first-name"
-                        name="first_name"
-                        type="text"
-                        required
-                        autoComplete="given-name"
-                        enterKeyHint="next"
-                        value={firstName}
-                        aria-invalid={Boolean(fieldErrors.first_name)}
-                        aria-describedby={fieldErrors.first_name ? 'err-first-name' : undefined}
-                        onBlur={(e) => handleFieldBlur('first_name', e.target.value)}
-                        onChange={(e) => handleFieldChange('first_name', e.target.value, setFirstName)}
-                        placeholder={t.form.fields.firstNamePlaceholder}
-                        className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D] ${
-                          fieldErrors.first_name ? 'border-rose-600' : 'border-[#171411]/20'
-                        }`}
-                      />
-                      {fieldErrors.first_name && (
-                        <p id="err-first-name" className="mt-1.5 text-xs font-semibold text-rose-700 flex items-center gap-1">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>{fieldErrors.first_name}</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* 3. Civilité (3 options -> visible radio group) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-start">
-                    <fieldset className="space-y-2">
-                      <legend className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F]">
-                        {t.form.fields.civility} <span aria-hidden="true">*</span>
-                      </legend>
-                      <div className="flex flex-wrap gap-2 pt-0.5">
-                        {t.form.fields.civilityOptions.map((opt) => {
-                          const label = t.form.fields.civilityLabels?.[opt] || opt;
-                          const id = `civ-${opt}`;
-                          return (
-                            <label
-                              key={opt}
-                              htmlFor={id}
-                              className={`min-h-[44px] px-3.5 py-2 rounded-lg border text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
-                                civility === opt
-                                  ? 'bg-[#15110D] text-white border-[#15110D]'
-                                  : 'bg-[#FBFAF7] text-[#171411] border-[#171411]/20 hover:bg-[#F1EEE7]'
-                              }`}
-                            >
-                              <input
-                                id={id}
-                                type="radio"
-                                name="civility"
-                                value={opt}
-                                checked={civility === opt}
-                                onChange={(e) => setCivility(e.target.value)}
-                                className="accent-[#ED732D] w-4 h-4"
-                              />
-                              <span>{label}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-
-                    {/* 4. Date de naissance */}
-                    <div>
-                      <label
-                        htmlFor="fr-birth-date"
-                        className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
-                      >
-                        {t.form.fields.birthDate}
-                      </label>
-                      <input
-                        id="fr-birth-date"
-                        name="birth_date"
-                        type="date"
-                        autoComplete="bday"
-                        value={birthDate}
-                        onChange={(e) => setBirthDate(e.target.value)}
-                        className="w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] border border-[#171411]/20 text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* 5. Adresse postale + 6. Ville */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    <div>
-                      <label
-                        htmlFor="fr-address"
-                        className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
-                      >
-                        {t.form.fields.postalAddress} <span aria-hidden="true">*</span>
-                      </label>
-                      <input
-                        id="fr-address"
-                        name="postal_address"
-                        type="text"
-                        required
-                        autoComplete="street-address"
-                        enterKeyHint="next"
-                        value={postalAddress}
-                        aria-invalid={Boolean(fieldErrors.postal_address)}
-                        aria-describedby={fieldErrors.postal_address ? 'err-address' : undefined}
-                        onBlur={(e) => handleFieldBlur('postal_address', e.target.value)}
-                        onChange={(e) =>
-                          handleFieldChange('postal_address', e.target.value, setPostalAddress)
-                        }
-                        placeholder={t.form.fields.postalAddressPlaceholder}
-                        className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D] ${
-                          fieldErrors.postal_address ? 'border-rose-600' : 'border-[#171411]/20'
-                        }`}
-                      />
-                      {fieldErrors.postal_address && (
-                        <p id="err-address" className="mt-1.5 text-xs font-semibold text-rose-700 flex items-center gap-1">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>{fieldErrors.postal_address}</span>
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="fr-city"
-                        className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
-                      >
-                        {t.form.fields.city} <span aria-hidden="true">*</span>
-                      </label>
-                      <input
-                        id="fr-city"
-                        name="city"
-                        type="text"
-                        required
-                        autoComplete="address-level2"
-                        enterKeyHint="next"
-                        value={city}
-                        aria-invalid={Boolean(fieldErrors.city)}
-                        aria-describedby={fieldErrors.city ? 'err-city' : undefined}
-                        onBlur={(e) => handleFieldBlur('city', e.target.value)}
-                        onChange={(e) => handleFieldChange('city', e.target.value, setCity)}
-                        placeholder={t.form.fields.cityPlaceholder}
-                        className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D] ${
-                          fieldErrors.city ? 'border-rose-600' : 'border-[#171411]/20'
-                        }`}
-                      />
-                      {fieldErrors.city && (
-                        <p id="err-city" className="mt-1.5 text-xs font-semibold text-rose-700 flex items-center gap-1">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>{fieldErrors.city}</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* 7. Téléphone + 8. Email */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    <div>
-                      <label
-                        htmlFor="fr-phone"
-                        className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
-                      >
-                        {t.form.fields.phone} <span aria-hidden="true">*</span>
-                      </label>
-                      <input
-                        id="fr-phone"
-                        name="phone"
-                        type="tel"
-                        inputMode="tel"
-                        required
-                        autoComplete="tel"
-                        enterKeyHint="next"
-                        dir="ltr"
-                        value={phone}
-                        aria-invalid={Boolean(fieldErrors.phone)}
-                        aria-describedby={fieldErrors.phone ? 'err-phone' : undefined}
-                        onBlur={(e) => handleFieldBlur('phone', e.target.value)}
-                        onChange={(e) => handleFieldChange('phone', e.target.value, setPhone)}
-                        placeholder={t.form.fields.phonePlaceholder}
-                        className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border font-mono text-base font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#ED732D] ${
-                          fieldErrors.phone ? 'border-rose-600' : 'border-[#171411]/20'
-                        }`}
-                      />
-                      {fieldErrors.phone && (
-                        <p id="err-phone" className="mt-1.5 text-xs font-semibold text-rose-700 flex items-center gap-1">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>{fieldErrors.phone}</span>
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="fr-email"
-                        className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
-                      >
-                        {t.form.fields.email} <span aria-hidden="true">*</span>
-                      </label>
-                      <input
-                        id="fr-email"
-                        name="email"
-                        type="email"
-                        required
-                        autoComplete="email"
-                        autoCorrect="off"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        enterKeyHint="next"
-                        dir="ltr"
-                        value={email}
-                        aria-invalid={Boolean(fieldErrors.email)}
-                        aria-describedby={fieldErrors.email ? 'err-email' : undefined}
-                        onBlur={(e) => handleFieldBlur('email', e.target.value)}
-                        onChange={(e) => handleFieldChange('email', e.target.value, setEmail)}
-                        placeholder={t.form.fields.emailPlaceholder}
-                        className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D] ${
-                          fieldErrors.email ? 'border-rose-600' : 'border-[#171411]/20'
-                        }`}
-                      />
-                      {fieldErrors.email && (
-                        <p id="err-email" className="mt-1.5 text-xs font-semibold text-rose-700 flex items-center gap-1">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>{fieldErrors.email}</span>
-                        </p>
-                      )}
-                    </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {t.form.fields.localOptions.map((opt, idx) => {
+                      const id = `local-status-${idx}`;
+                      return (
+                        <label
+                          key={opt.value}
+                          htmlFor={id}
+                          className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors text-center ${
+                            localStatus === opt.value
+                              ? 'bg-[#15110D] text-white border-[#15110D]'
+                              : 'bg-[#FBFAF7] text-[#171411] border-[#171411]/20 hover:bg-[#F1EEE7]'
+                          }`}
+                        >
+                          <input
+                            id={id}
+                            type="radio"
+                            name="local_status"
+                            value={opt.value}
+                            checked={localStatus === opt.value}
+                            onChange={(e) => setLocalStatus(e.target.value)}
+                            className="sr-only"
+                          />
+                          <span>{opt.label}</span>
+                        </label>
+                      );
+                    })}
                   </div>
                 </fieldset>
 
-                {/* FIELDSET 2: Votre situation & local (7 fields) */}
-                <fieldset className="space-y-5 pt-2">
-                  <legend
-                    className="font-black uppercase text-xl sm:text-2xl text-[#171411] pb-2 border-b border-[#171411]/10 w-full"
-                    style={{ fontFamily: 'var(--font-display)' }}
+                {/* Row 4: Optional short note */}
+                <div>
+                  <label
+                    htmlFor="fr-project"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1"
                   >
-                    {t.form.sectionSituation}
-                  </legend>
+                    {t.form.fields.projectDescription}
+                  </label>
+                  <textarea
+                    id="fr-project"
+                    name="project_description"
+                    rows={2}
+                    value={projectDescription}
+                    onChange={(e) => setProjectDescription(e.target.value)}
+                    placeholder={t.form.fields.projectPlaceholder}
+                    className="w-full px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/20 text-base font-medium leading-snug focus:outline-hidden focus:ring-2 focus:ring-[#ED732D] resize-y"
+                  />
+                </div>
 
-                  {/* 9. Situation professionnelle (3 options -> visible radio group) */}
-                  <fieldset className="space-y-2">
-                    <legend className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F]">
-                      {t.form.fields.professionalStatus} <span aria-hidden="true">*</span>
-                    </legend>
-                    <div className="flex flex-wrap gap-2">
-                      {t.form.fields.professionalOptions.map((opt) => {
-                        const id = `prof-${opt.value}`;
-                        return (
-                          <label
-                            key={opt.value}
-                            htmlFor={id}
-                            className={`min-h-[44px] px-4 py-2 rounded-lg border text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
-                              professionalStatus === opt.value
-                                ? 'bg-[#15110D] text-white border-[#15110D]'
-                                : 'bg-[#FBFAF7] text-[#171411] border-[#171411]/20 hover:bg-[#F1EEE7]'
-                            }`}
-                          >
-                            <input
-                              id={id}
-                              type="radio"
-                              name="professional_status"
-                              value={opt.value}
-                              checked={professionalStatus === opt.value}
-                              onChange={(e) => setProfessionalStatus(e.target.value)}
-                              className="accent-[#ED732D] w-4 h-4"
-                            />
-                            <span>{opt.label}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-
-                  {/* 10. Situation du local commercial (3 options -> visible radio group) */}
-                  <fieldset className="space-y-2">
-                    <legend className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F]">
-                      {t.form.fields.localStatus} <span aria-hidden="true">*</span>
-                    </legend>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {t.form.fields.localOptions.map((opt, idx) => {
-                        const id = `local-status-${idx}`;
-                        return (
-                          <label
-                            key={opt.value}
-                            htmlFor={id}
-                            className={`min-h-[48px] px-3.5 py-2.5 rounded-lg border text-sm font-semibold flex items-center gap-2.5 cursor-pointer transition-colors ${
-                              localStatus === opt.value
-                                ? 'bg-[#15110D] text-white border-[#15110D]'
-                                : 'bg-[#FBFAF7] text-[#171411] border-[#171411]/20 hover:bg-[#F1EEE7]'
-                            }`}
-                          >
-                            <input
-                              id={id}
-                              type="radio"
-                              name="local_status"
-                              value={opt.value}
-                              checked={localStatus === opt.value}
-                              onChange={(e) => setLocalStatus(e.target.value)}
-                              className="accent-[#ED732D] w-4 h-4 shrink-0"
-                            />
-                            <span className="leading-snug">{opt.label}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-
-                  {/* 11. Superficie + 12. Emplacement + 13. Montant investissement */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-                    <div>
-                      <label
-                        htmlFor="fr-surface"
-                        className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
-                      >
-                        {t.form.fields.surfaceArea}
-                      </label>
-                      <input
-                        id="fr-surface"
-                        name="surface_area"
-                        type="text"
-                        enterKeyHint="next"
-                        value={surfaceArea}
-                        onChange={(e) => setSurfaceArea(e.target.value)}
-                        placeholder={t.form.fields.surfaceAreaPlaceholder}
-                        className="w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/20 text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
-                      />
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="fr-location"
-                        className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
-                      >
-                        {t.form.fields.localLocation}
-                      </label>
-                      <input
-                        id="fr-location"
-                        name="local_location"
-                        type="text"
-                        enterKeyHint="next"
-                        value={localLocation}
-                        onChange={(e) => setLocalLocation(e.target.value)}
-                        placeholder={t.form.fields.localLocationPlaceholder}
-                        className="w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/20 text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
-                      />
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="fr-investment"
-                        className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
-                      >
-                        {t.form.fields.investmentDzd}
-                      </label>
-                      <input
-                        id="fr-investment"
-                        name="investment_dzd"
-                        type="text"
-                        inputMode="numeric"
-                        enterKeyHint="next"
-                        value={investmentDzd}
-                        onChange={(e) => setInvestmentDzd(e.target.value)}
-                        placeholder={t.form.fields.investmentPlaceholder}
-                        className="w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/20 text-base font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
-                      />
-                    </div>
+                {serverError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-900"
+                  >
+                    {serverError}
                   </div>
+                )}
 
-                  {/* 14. Photo du local */}
-                  <div>
-                    <label
-                      htmlFor="fr-photo"
-                      className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
-                    >
-                      {t.form.fields.localPhoto}
-                    </label>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <input
-                        ref={fileInputRef}
-                        id="fr-photo"
-                        name="local_photo"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,application/pdf"
-                        onChange={handlePhotoChange}
-                        className="sr-only"
-                      />
+                {/* Row 5: Inline optional photo upload + primary Submit CTA */}
+                <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <input
+                      ref={fileInputRef}
+                      id="fr-photo"
+                      name="local_photo"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      onChange={handlePhotoChange}
+                      className="sr-only"
+                    />
+                    {localPhoto ? (
+                      <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-[#F1EEE7] border border-[#171411]/12 max-w-full">
+                        {photoPreviewUrl && (
+                          <img
+                            src={photoPreviewUrl}
+                            alt={localPhoto.name}
+                            className="w-8 h-8 rounded object-cover border border-[#171411]/15 shrink-0"
+                          />
+                        )}
+                        <span className="text-xs font-mono font-semibold text-[#171411] max-w-[160px] truncate">
+                          {localPhoto.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={clearPhoto}
+                          className="text-xs font-bold text-rose-700 hover:underline cursor-pointer shrink-0"
+                        >
+                          {t.form.fields.localPhotoRemove}
+                        </button>
+                      </div>
+                    ) : (
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="min-h-[48px] px-4 py-2.5 rounded-lg bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/20 font-semibold text-sm inline-flex items-center gap-2 cursor-pointer transition-colors"
+                        className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#3C372F] border border-[#171411]/18 font-semibold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer transition-colors"
                       >
                         <Upload className="w-4 h-4 text-[#B8440A]" aria-hidden="true" />
                         <span>{t.form.fields.localPhotoBtn}</span>
+                        <span className="text-[11px] font-normal text-[#625B51]">(opt.)</span>
                       </button>
-
-                      {localPhoto && (
-                        <div className="flex items-center gap-3 px-3 py-1.5 rounded-lg bg-[#F1EEE7] border border-[#171411]/12">
-                          {photoPreviewUrl && (
-                            <img
-                              src={photoPreviewUrl}
-                              alt={localPhoto.name}
-                              className="w-10 h-10 rounded object-cover border border-[#171411]/15"
-                            />
-                          )}
-                          <span className="text-xs font-mono font-semibold text-[#171411] max-w-[200px] truncate">
-                            {localPhoto.name}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={clearPhoto}
-                            className="text-xs font-bold text-rose-700 hover:underline cursor-pointer"
-                          >
-                            {t.form.fields.localPhotoRemove}
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                    )}
                     {fieldErrors.local_photo && (
-                      <p className="mt-1.5 text-xs font-semibold text-rose-700 flex items-center gap-1">
+                      <p className="mt-1 text-xs font-semibold text-rose-700 flex items-center gap-1">
                         <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         <span>{fieldErrors.local_photo}</span>
                       </p>
                     )}
                   </div>
 
-                  {/* 15. Votre projet */}
-                  <div>
-                    <label
-                      htmlFor="fr-project"
-                      className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
-                    >
-                      {t.form.fields.projectDescription}
-                    </label>
-                    <textarea
-                      id="fr-project"
-                      name="project_description"
-                      rows={4}
-                      value={projectDescription}
-                      onChange={(e) => setProjectDescription(e.target.value)}
-                      placeholder={t.form.fields.projectPlaceholder}
-                      className="w-full px-3.5 py-3 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/20 text-base font-medium leading-relaxed focus:outline-hidden focus:ring-2 focus:ring-[#ED732D] resize-y"
-                    />
-                  </div>
-                </fieldset>
-
-                {serverError && (
-                  <div
-                    role="alert"
-                    className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-900"
-                  >
-                    {serverError}
-                  </div>
-                )}
-
-                <div className="pt-2">
                   <button
                     type="submit"
                     disabled={isSubmitting}
                     data-franchise-submit="true"
-                    className="w-full sm:w-auto min-w-[260px] min-h-[52px] px-7 py-3 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-60 text-white font-bold text-sm uppercase tracking-[0.08em] inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    className="w-full sm:w-auto min-w-[220px] min-h-[48px] px-6 py-2.5 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-60 text-white font-bold text-sm uppercase tracking-[0.08em] inline-flex items-center justify-center gap-2 cursor-pointer transition-colors shrink-0"
                   >
                     <span>{isSubmitting ? t.form.submitting : t.form.submit}</span>
                     <ArrowIcon className="w-4 h-4 shrink-0" aria-hidden="true" />

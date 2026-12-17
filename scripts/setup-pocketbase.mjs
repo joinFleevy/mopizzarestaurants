@@ -246,12 +246,12 @@ async function main() {
         type: 'select',
         values: ['Mademoiselle', 'Madame', 'Monsieur'],
         maxSelect: 1,
-        required: true
+        required: false
       },
-      { name: 'last_name', type: 'text', required: true },
+      { name: 'last_name', type: 'text', required: false },
       { name: 'first_name', type: 'text', required: true },
       { name: 'birth_date', type: 'text' },
-      { name: 'postal_address', type: 'text', required: true },
+      { name: 'postal_address', type: 'text', required: false },
       { name: 'city', type: 'text', required: true },
       { name: 'phone_e164', type: 'text', required: true },
       { name: 'email', type: 'email', required: true },
@@ -260,7 +260,7 @@ async function main() {
         type: 'select',
         values: ['Salarié', 'Entrepreneur', 'Autre'],
         maxSelect: 1,
-        required: true
+        required: false
       },
       {
         name: 'local_status',

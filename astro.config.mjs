@@ -11,6 +11,11 @@ const useVercel = process.env.VERCEL === '1';
 export default defineConfig({
   output: 'static',
   adapter: useVercel ? vercel() : node({ mode: 'middleware' }),
+  // Reverse-proxy-aware same-origin CSRF validation is enforced in server.mjs
+  // because Traefik terminates TLS and forwards HTTP to Node.
+  security: {
+    checkOrigin: false
+  },
   vite: {
     plugins: [tailwindcss()]
   },

@@ -77,80 +77,59 @@ export const franchiseLocales = {
       }
     },
     form: {
-      heading: 'DOSSIER DE CANDIDATURE FRANCHISE',
+      heading: 'DEMANDE DE FRANCHISE',
       subtitle:
-        'Complétez ce formulaire officiel. Chaque dossier est examiné directement par la direction MO PIZZA.',
-      requiredNote: 'Les champs marqués * sont obligatoires.',
-      sectionInfo: 'Vos informations',
-      sectionSituation: 'Votre situation & local',
+        'Laissez vos coordonnées et votre ville — la direction MO PIZZA vous recontacte rapidement.',
+      requiredNote: 'Champs * obligatoires',
       fields: {
-        lastName: 'Nom',
-        lastNamePlaceholder: 'Votre nom',
-        firstName: 'Prénom',
-        firstNamePlaceholder: 'Votre prénom',
-        civility: 'Civilité',
-        civilityOptions: ['Mademoiselle', 'Madame', 'Monsieur'],
-        birthDate: 'Date de naissance',
-        postalAddress: 'Adresse postale',
-        postalAddressPlaceholder: 'Rue, quartier, commune',
+        fullName: 'Nom complet',
+        fullNamePlaceholder: 'Votre nom et prénom',
         city: 'Ville / Wilaya',
         cityPlaceholder: 'Ex : Alger, Oran, Sétif...',
         phone: 'Téléphone',
-        phonePlaceholder: '05XX XX XX XX ou +213...',
-        email: 'Adresse mail',
+        phonePlaceholder: '05XX XX XX XX',
+        email: 'Email',
         emailPlaceholder: 'vous@exemple.com',
-        professionalStatus: 'Situation professionnelle',
-        professionalOptions: [
-          { value: 'Salarié', label: 'Salarié' },
-          { value: 'Entrepreneur', label: 'Entrepreneur' },
-          { value: 'Autre', label: 'Autre' }
-        ],
-        localStatus: 'Situation du local commercial',
+        localStatus: 'Votre local',
         localOptions: [
           {
             value: "Propriétaire d'un local commercial",
-            label: "Propriétaire d'un local commercial"
+            label: 'Propriétaire'
           },
           {
             value: "Locataire d'un local commercial",
-            label: "Locataire d'un local commercial"
+            label: 'Locataire'
           },
           {
             value: "En cours d'acquisition d'un local commercial",
-            label: "En cours d'acquisition d'un local commercial"
+            label: 'En recherche'
           }
         ],
-        surfaceArea: 'Superficie du local commercial',
-        surfaceAreaPlaceholder: 'Ex : 120 m²',
-        localLocation: 'Emplacement du local commercial',
-        localLocationPlaceholder: 'Ex : Artère principale, centre-ville, angle de rue...',
-        investmentDzd: "Montant de l'investissement en DA",
-        investmentPlaceholder: 'Ex : 15 000 000 DA',
-        localPhoto: 'Photo du local (optionnel · JPG, PNG, WebP ou PDF, max 6 Mo)',
-        localPhotoBtn: 'Choisir un fichier',
+        localPhoto: 'Photo du local (optionnel)',
+        localPhotoBtn: 'Joindre une photo',
         localPhotoRemove: 'Retirer',
-        projectDescription: 'Votre projet',
-        projectPlaceholder:
-          'Décrivez votre projet en quelques lignes (expérience, ville visée, état du local, calendrier souhaité)...'
+        projectDescription: 'Votre projet (optionnel)',
+        projectPlaceholder: 'Surface, quartier, budget estimé ou question...'
       },
       errors: {
         required: 'Ce champ est obligatoire.',
-        email: 'Saisissez une adresse e-mail valide (ex : nom@domaine.com).',
+        email: 'Saisissez un e-mail valide (ex : nom@domaine.com).',
         phone: 'Saisissez un numéro valide (ex : 05XX XX XX XX).',
-        fileSize: 'Le fichier dépasse la limite de 6 Mo.',
+        fileSize: 'Le fichier dépasse 6 Mo.',
         fileType: 'Format accepté : JPG, PNG, WebP ou PDF.',
-        summaryPrefix: 'Vérifiez les champs suivants :'
+        network: 'Impossible de joindre le serveur. Réessayez dans un instant.',
+        server: 'Erreur serveur lors de l’envoi. Réessayez.'
       },
-      submit: 'Envoyer ma candidature',
-      submitting: 'Envoi du dossier...',
+      submit: 'Envoyer la demande',
+      submitting: 'Envoi...',
       success: {
-        badge: 'Candidature enregistrée',
-        title: 'Dossier transmis à la direction MO PIZZA',
-        refLabel: 'Référence dossier',
+        badge: 'Demande enregistrée',
+        title: 'Demande transmise à la direction MO PIZZA',
+        refLabel: 'Référence',
         subtitle:
-          'Notre équipe étudiera votre dossier et votre local, puis vous contactera par téléphone ou par e-mail.',
-        newBtn: 'Déposer un autre dossier',
-        menuBtn: 'Découvrir la carte'
+          'Notre équipe examinera votre demande et vous recontactera très vite par téléphone ou par e-mail.',
+        newBtn: 'Nouvelle demande',
+        menuBtn: 'Retour au menu'
       }
     },
     footer: {
@@ -237,82 +216,57 @@ export const franchiseLocales = {
       }
     },
     form: {
-      heading: 'استمارة طلب الفرانشايز',
-      subtitle: 'املأ هذا الملف الرسمي. تتم مراجعة كل طلب مباشرة من طرف إدارة MO PIZZA.',
-      requiredNote: 'الحقول المعلّمة بـ * إجبارية.',
-      sectionInfo: 'معلوماتك الشخصية',
-      sectionSituation: 'وضعيتك والمحل التجاري',
+      heading: 'طلب فرانشايز سريع',
+      subtitle: 'اترك معلوماتك والولاية المستهدفة — تتواصل معك إدارة MO PIZZA في أقرب وقت.',
+      requiredNote: 'الحقول * مطلوبة',
       fields: {
-        lastName: 'اللقب',
-        lastNamePlaceholder: 'لقبك',
-        firstName: 'الاسم',
-        firstNamePlaceholder: 'اسمك',
-        civility: 'الصفة',
-        civilityOptions: ['Mademoiselle', 'Madame', 'Monsieur'],
-        civilityLabels: {
-          Mademoiselle: 'آنسة',
-          Madame: 'سيدة',
-          Monsieur: 'سيد'
-        },
-        birthDate: 'تاريخ الميلاد',
-        postalAddress: 'العنوان البريدي',
-        postalAddressPlaceholder: 'الشارع، الحي، البلدية',
+        fullName: 'الاسم الكامل',
+        fullNamePlaceholder: 'الاسم واللقب',
         city: 'المدينة / الولاية',
         cityPlaceholder: 'مثال: الجزائر، وهران، سطيف...',
         phone: 'رقم الهاتف',
-        phonePlaceholder: '05XX XX XX XX أو +213...',
+        phonePlaceholder: '05XX XX XX XX',
         email: 'البريد الإلكتروني',
         emailPlaceholder: 'you@example.com',
-        professionalStatus: 'الوضعية المهنية',
-        professionalOptions: [
-          { value: 'Salarié', label: 'موظف / أجير' },
-          { value: 'Entrepreneur', label: 'مقاول / صاحب عمل' },
-          { value: 'Autre', label: 'أخرى' }
-        ],
-        localStatus: 'وضعية المحل التجاري',
+        localStatus: 'وضعية المحل',
         localOptions: [
           {
             value: "Propriétaire d'un local commercial",
-            label: 'مالك لمحل تجاري'
+            label: 'مالك محل'
           },
           {
             value: "Locataire d'un local commercial",
-            label: 'مستأجر لمحل تجاري'
+            label: 'مستأجر'
           },
           {
             value: "En cours d'acquisition d'un local commercial",
-            label: 'في طور اقتناء محل تجاري'
+            label: 'قيد البحث'
           }
         ],
-        surfaceArea: 'مساحة المحل التجاري',
-        surfaceAreaPlaceholder: 'مثال: 120 م²',
-        localLocation: 'موقع المحل التجاري',
-        localLocationPlaceholder: 'مثال: شارع رئيسي، وسط المدينة، زاوية...',
-        investmentDzd: 'قيمة الاستثمار بالدينار الجزائري',
-        investmentPlaceholder: 'مثال: 15 000 000 دج',
-        localPhoto: 'صورة المحل (اختياري · JPG, PNG, WebP أو PDF، بحد أقصى 6 ميغابايت)',
-        localPhotoBtn: 'اختيار ملف',
+        localPhoto: 'صورة المحل (اختياري)',
+        localPhotoBtn: 'إرفاق صورة',
         localPhotoRemove: 'إزالة',
-        projectDescription: 'تفاصيل مشروعك',
-        projectPlaceholder: 'صف مشروعك باختصار (الخبرة، المدينة المستهدفة، حالة المحل، الموعد المقترح)...'
+        projectDescription: 'تفاصيل إضافية (اختياري)',
+        projectPlaceholder: 'المساحة، الحي، الميزانية التقديرية أو أي استفسار...'
       },
       errors: {
         required: 'هذا الحقل مطلوب.',
-        email: 'أدخل بريداً إلكترونياً صحيحاً.',
-        phone: 'أدخل رقم هاتف صحيح.',
+        email: 'أدخل بريداً إلكترونياً صحيحاً (مثال: name@domain.com).',
+        phone: 'أدخل رقم هاتف صحيح (مثال: 05XX XX XX XX).',
         fileSize: 'حجم الملف يتجاوز 6 ميغابايت.',
         fileType: 'الصيغ المقبولة: JPG, PNG, WebP أو PDF.',
-        summaryPrefix: 'يرجى التحقق من الحقول التالية:'
+        network: 'تعذّر الاتصال بالخادم. أعد المحاولة بعد لحظات.',
+        server: 'حدث خطأ أثناء الإرسال. أعد المحاولة.'
       },
-      submit: 'إرسال طلب الفرانشايز',
-      submitting: 'جاري إرسال الملف...',
+      submit: 'إرسال الطلب',
+      submitting: 'جاري الإرسال...',
       success: {
         badge: 'تم تسجيل الطلب',
-        title: 'تم إرسال ملفك إلى إدارة MO PIZZA',
-        refLabel: 'رقم الملف',
-        subtitle: 'سيقوم فريقنا بدراسة ملفك ومعطيات المحل والتواصل معك عبر الهاتف أو البريد الإلكتروني.',
-        newBtn: 'إرسال طلب آخر',
-        menuBtn: 'تصفح القائمة'
+        title: 'تم إرسال طلبك إلى إدارة MO PIZZA',
+        refLabel: 'رقم الطلب',
+        subtitle: 'سيقوم فريقنا بمراجعة طلبك والتواصل معك قريباً عبر الهاتف أو البريد الإلكتروني.',
+        newBtn: 'طلب جديد',
+        menuBtn: 'العودة للقائمة'
       }
     },
     footer: {
@@ -398,85 +352,59 @@ export const franchiseLocales = {
       }
     },
     form: {
-      heading: 'FRANCHISE APPLICATION FORM',
+      heading: 'FRANCHISE INQUIRY',
       subtitle:
-        'Complete this official application. Every submission is reviewed directly by MO PIZZA management.',
-      requiredNote: 'Fields marked * are required.',
-      sectionInfo: 'Your Information',
-      sectionSituation: 'Your Situation & Premises',
+        'Share your contact details and target city — MO PIZZA management will reach out quickly.',
+      requiredNote: 'Fields marked * are required',
       fields: {
-        lastName: 'Last Name',
-        lastNamePlaceholder: 'Your last name',
-        firstName: 'First Name',
-        firstNamePlaceholder: 'Your first name',
-        civility: 'Title',
-        civilityOptions: ['Mademoiselle', 'Madame', 'Monsieur'],
-        civilityLabels: {
-          Mademoiselle: 'Ms.',
-          Madame: 'Mrs.',
-          Monsieur: 'Mr.'
-        },
-        birthDate: 'Date of Birth',
-        postalAddress: 'Postal Address',
-        postalAddressPlaceholder: 'Street, neighborhood, municipality',
+        fullName: 'Full Name',
+        fullNamePlaceholder: 'Your full name',
         city: 'City / Wilaya',
         cityPlaceholder: 'e.g. Algiers, Oran, Setif...',
-        phone: 'Phone Number',
-        phonePlaceholder: '05XX XX XX XX or +213...',
-        email: 'Email Address',
+        phone: 'Phone',
+        phonePlaceholder: '05XX XX XX XX',
+        email: 'Email',
         emailPlaceholder: 'you@example.com',
-        professionalStatus: 'Professional Status',
-        professionalOptions: [
-          { value: 'Salarié', label: 'Employee' },
-          { value: 'Entrepreneur', label: 'Entrepreneur' },
-          { value: 'Autre', label: 'Other' }
-        ],
-        localStatus: 'Commercial Space Status',
+        localStatus: 'Your Commercial Space',
         localOptions: [
           {
             value: "Propriétaire d'un local commercial",
-            label: 'Owner of a commercial space'
+            label: 'Owner'
           },
           {
             value: "Locataire d'un local commercial",
-            label: 'Tenant of a commercial space'
+            label: 'Tenant'
           },
           {
             value: "En cours d'acquisition d'un local commercial",
-            label: 'In process of acquiring a commercial space'
+            label: 'Searching'
           }
         ],
-        surfaceArea: 'Commercial Space Area',
-        surfaceAreaPlaceholder: 'e.g. 120 m²',
-        localLocation: 'Commercial Space Location',
-        localLocationPlaceholder: 'e.g. Main avenue, city center, corner lot...',
-        investmentDzd: 'Investment Amount (DZD)',
-        investmentPlaceholder: 'e.g. 15 000 000 DZD',
-        localPhoto: 'Photo of Premises (optional · JPG, PNG, WebP or PDF, max 6 MB)',
-        localPhotoBtn: 'Choose file',
+        localPhoto: 'Space photo (optional)',
+        localPhotoBtn: 'Attach photo',
         localPhotoRemove: 'Remove',
-        projectDescription: 'Your Project',
-        projectPlaceholder:
-          'Describe your project briefly (experience, target city, space condition, desired timeline)...'
+        projectDescription: 'Your Project (optional)',
+        projectPlaceholder: 'Space size, neighborhood, estimated budget, or question...'
       },
       errors: {
         required: 'This field is required.',
         email: 'Enter a valid email address (e.g. name@domain.com).',
         phone: 'Enter a valid phone number (e.g. 05XX XX XX XX).',
-        fileSize: 'File exceeds the 6 MB limit.',
+        fileSize: 'File exceeds 6 MB.',
         fileType: 'Accepted formats: JPG, PNG, WebP, or PDF.',
-        summaryPrefix: 'Please check the following fields:'
+        network: 'Unable to reach the server. Please try again.',
+        server: 'Server error while submitting. Please try again.'
       },
-      submit: 'Submit Application',
-      submitting: 'Submitting...',
+      submit: 'Send Inquiry',
+      submitting: 'Sending...',
       success: {
-        badge: 'Application Received',
-        title: 'Application sent to MO PIZZA HQ',
-        refLabel: 'Reference ID',
+        badge: 'Inquiry Received',
+        title: 'Inquiry sent to MO PIZZA HQ',
+        refLabel: 'Reference',
         subtitle:
-          'Our team will review your profile and premises details and contact you by phone or email.',
-        newBtn: 'Submit another application',
-        menuBtn: 'Explore the Menu'
+          'Our team will review your inquiry and contact you shortly by phone or email.',
+        newBtn: 'Send another inquiry',
+        menuBtn: 'Back to Menu'
       }
     },
     footer: {

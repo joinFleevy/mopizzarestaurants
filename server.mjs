@@ -177,6 +177,33 @@ function serveStatic(req, res, urlPath) {
   return true;
 }
 
+function isOriginAllowed(req) {
+  const method = String(req.method || 'GET').toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return true;
+
+  const originHeader = req.headers.origin;
+  if (!originHeader || originHeader === 'null') return true;
+
+  let parsed;
+  try {
+    parsed = new URL(String(originHeader));
+  } catch {
+    return false;
+  }
+
+  const forwardedHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || 'http')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+
+  if (!forwardedHost) return true;
+  return parsed.host.toLowerCase() === forwardedHost && parsed.protocol === `${forwardedProto}:`;
+}
+
 const server = http.createServer((req, res) => {
   const rawUrl = req.url || '/';
   const pathname = rawUrl.split('?')[0] || '/';
@@ -186,6 +213,20 @@ const server = http.createServer((req, res) => {
   }
 
   applySecurityHeaders(req, res);
+
+  if (!isOriginAllowed(req)) {
+    res.statusCode = 403;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(
+      JSON.stringify({
+        error: 'Origine de requête non autorisée.',
+        code: 'FORBIDDEN_ORIGIN'
+      })
+    );
+    return;
+  }
+
   ssrHandler(req, res, (err) => {
     if (err) {
       console.error('SSR handler error:', err);

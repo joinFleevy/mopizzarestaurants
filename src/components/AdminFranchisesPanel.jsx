@@ -277,10 +277,10 @@ export const AdminFranchisesPanel = ({
 
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h3 className="font-display font-black uppercase text-xl sm:text-2xl text-[#171411]">
-                    {app.civility} {app.first_name} {app.last_name}
+                    {[app.civility, app.first_name, app.last_name].filter(Boolean).join(' ')}
                   </h3>
                   <span className="text-xs font-semibold uppercase tracking-wider text-[#B8440A]">
-                    {app.professional_status} · {app.local_status}
+                    {[app.professional_status, app.local_status].filter(Boolean).join(' · ')}
                   </span>
                 </div>
 
@@ -327,33 +327,35 @@ export const AdminFranchisesPanel = ({
                   )}
                 </div>
 
-                {/* Premises Metrics */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-[#FBFAF7] border border-[#171411]/10 p-3.5 text-sm">
-                  <div>
-                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#625B51]">
-                      {t.surface}
-                    </span>
-                    <span className="font-semibold text-[#171411]">
-                      {app.surface_area || '—'}
-                    </span>
+                {/* Premises Metrics (only shown when legacy/extra fields are present) */}
+                {(app.surface_area || app.local_location || app.investment_dzd) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-[#FBFAF7] border border-[#171411]/10 p-3.5 text-sm">
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#625B51]">
+                        {t.surface}
+                      </span>
+                      <span className="font-semibold text-[#171411]">
+                        {app.surface_area || '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#625B51]">
+                        {t.location}
+                      </span>
+                      <span className="font-semibold text-[#171411]">
+                        {app.local_location || '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#625B51]">
+                        {t.investment}
+                      </span>
+                      <span className="font-mono font-bold text-[#B8440A]" dir="ltr">
+                        {app.investment_dzd || '—'}
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#625B51]">
-                      {t.location}
-                    </span>
-                    <span className="font-semibold text-[#171411]">
-                      {app.local_location || '—'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#625B51]">
-                      {t.investment}
-                    </span>
-                    <span className="font-mono font-bold text-[#B8440A]" dir="ltr">
-                      {app.investment_dzd || '—'}
-                    </span>
-                  </div>
-                </div>
+                )}
 
                 {app.project_description && (
                   <div className="text-sm text-[#3C372F] bg-[#F1EEE7]/70 rounded-xl p-3.5 leading-relaxed">
