@@ -364,7 +364,10 @@ const TRANSCRIBE_RESPONSE_SCHEMA = {
 } as const;
 
 function parseTranscriptResponse(rawContent: string): string {
-  const cleaned = stripMarkdownCodeFences(rawContent);
+  let cleaned = String(rawContent || '').trim();
+  if (cleaned.startsWith('```')) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  }
   for (const candidate of extractBalancedJsonObjects(cleaned).reverse()) {
     try {
       const obj = JSON.parse(candidate) as Record<string, unknown>;
