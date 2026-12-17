@@ -241,17 +241,19 @@ export async function checkOrderSpamLimit(phoneE164: string, clientIp: string): 
 
   const cleanIp = String(clientIp || '').trim();
   if (cleanIp && cleanIp !== 'unknown') {
+    // Allow higher burst per IP (15 / 15min) so Algerian 4G CGNAT & shared Wi-Fi
+    // users aren't falsely blocked, while still stopping bot floods.
     const ipHits = await pbList<{ id: string }>('mo_orders', {
       filter: `client_ip='${pbEscape(cleanIp)}' && created>='${pbEscape(cutoffPb)}'`,
       fields: 'id',
-      perPage: 4,
+      perPage: 16,
       skipTotal: true
     });
 
-    if (ipHits.items.length >= 3) {
+    if (ipHits.items.length >= 15) {
       throw new DatabaseAdminError(
         'RATE_LIMITED',
-        'Limite atteinte : max 3 commandes par 15 min. Appelez directement l’agence si besoin.',
+        'Limite atteinte sur cette connexion. Appelez directement l’agence si besoin.',
         429
       );
     }
@@ -408,7 +410,7 @@ export async function listStaffOrders(branchScope: string | null): Promise<{
   const scopeClause = branchScope ? `branch_id='${pbEscape(branchScope)}' && ` : '';
   const since24hPb = toPbDate(new Date(Date.now() - 24 * 60 * 60 * 1000));
 
-  const [activeRes, recentDoneRes] = await Promise.all([
+  const [activeRes, recentDoneRes, completed24hAll] = await Promise.all([
     pbList<PbOrderRow>('mo_orders', {
       filter: `${scopeClause}(status='pending' || status='calling' || status='accepted')`,
       sort: 'created',
@@ -424,6 +426,11 @@ export async function listStaffOrders(branchScope: string | null): Promise<{
       page: 1,
       perPage: 50,
       skipTotal: true
+    }),
+    pbListAll<{ total_dzd: number }>('mo_orders', {
+      filter: `${scopeClause}status='completed' && created>='${pbEscape(since24hPb)}'`,
+      fields: 'total_dzd',
+      maxRecords: 2000
     })
   ]);
 
@@ -472,8 +479,10 @@ export async function listStaffOrders(branchScope: string | null): Promise<{
   const pendingCount = activeRows.filter((o) => o.status === 'pending').length;
   const callingCount = activeRows.filter((o) => o.status === 'calling').length;
   const acceptedCount = activeRows.filter((o) => o.status === 'accepted').length;
-  const completedRows = recentDoneRows.filter((o) => o.status === 'completed');
-  const revenue24hDzd = completedRows.reduce((acc, row) => acc + (row.total_dzd || 0), 0);
+  const revenue24hDzd = completed24hAll.reduce(
+    (acc, row) => acc + Number(row.total_dzd || 0),
+    0
+  );
 
   return {
     serverNow: new Date().toISOString(),
@@ -482,10 +491,33 @@ export async function listStaffOrders(branchScope: string | null): Promise<{
       pendingCount,
       callingCount,
       acceptedCount,
-      completed24hCount: completedRows.length,
+      completed24hCount: completed24hAll.length,
       revenue24hDzd
     }
   };
+}
+
+const orderLocks = new Map<string, Promise<void>>();
+
+async function withOrderLock<T>(orderId: string, fn: () => Promise<T>): Promise<T> {
+  const key = String(orderId || '').trim();
+  const prev = orderLocks.get(key) || Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(() => current, () => current);
+  orderLocks.set(key, chained);
+
+  await prev.catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (orderLocks.get(key) === chained) {
+      orderLocks.delete(key);
+    }
+  }
 }
 
 export async function transitionStaffOrder(input: {
@@ -500,6 +532,7 @@ export async function transitionStaffOrder(input: {
   walletSync: { synced: boolean; reason?: string } | null;
   autoEnrolled: boolean;
 }> {
+  return withOrderLock(input.orderId, async () => {
   const existingRow = await pbGetOne<PbOrderRow>('mo_orders', input.orderId);
   if (!existingRow) {
     throw new DatabaseAdminError('ORDER_NOT_FOUND', 'Commande introuvable.', 404);
@@ -629,6 +662,7 @@ export async function transitionStaffOrder(input: {
     walletSync,
     autoEnrolled
   };
+  });
 }
 
 export async function findRecentCompletedDeliveryOrder(

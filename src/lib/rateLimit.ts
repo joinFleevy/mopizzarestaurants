@@ -11,25 +11,41 @@ interface IdempotencyEntry {
 const rateBuckets = new Map<string, Map<string, RateEntry>>();
 const idempotencyCache = new Map<string, IdempotencyEntry>();
 
+function isPrivateIp(ip: string): boolean {
+  const clean = ip.replace(/^::ffff:/i, '');
+  return (
+    clean === '127.0.0.1' ||
+    clean === '::1' ||
+    clean.startsWith('10.') ||
+    clean.startsWith('192.168.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(clean)
+  );
+}
+
 export function getClientIp(request: Request, clientAddress?: string): string {
+  const cfIp = (request.headers.get('cf-connecting-ip') || '').trim();
+  if (cfIp) return cfIp;
+
   const realIp = (request.headers.get('x-real-ip') || '').trim();
-  if (realIp) return realIp;
+  if (realIp && !isPrivateIp(realIp)) return realIp;
 
   const vercelIp = (request.headers.get('x-vercel-forwarded-for') || '')
     .split(',')[0]
     .trim();
   if (vercelIp) return vercelIp;
 
-  const directAddr = String(clientAddress || '').trim();
-  if (directAddr && directAddr !== 'unknown') return directAddr;
-
   const forwarded = (request.headers.get('x-forwarded-for') || '')
     .split(',')
     .map((part) => part.trim())
     .filter(Boolean);
-  if (forwarded.length > 0) {
-    return forwarded[forwarded.length - 1];
-  }
+  const publicForwarded = forwarded.find((ip) => !isPrivateIp(ip));
+  if (publicForwarded) return publicForwarded;
+  if (forwarded.length > 0) return forwarded[0];
+
+  if (realIp) return realIp;
+
+  const directAddr = String(clientAddress || '').trim();
+  if (directAddr && directAddr !== 'unknown') return directAddr;
 
   return 'unknown';
 }

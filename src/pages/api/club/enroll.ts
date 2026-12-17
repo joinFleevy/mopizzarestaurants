@@ -8,6 +8,7 @@ import {
   updateMemberWalletObjectId
 } from '../../../lib/supabaseAdmin';
 import { buildGoogleWalletSaveUrl } from '../../../lib/googleWallet';
+import { getRequestOrigin } from '../../../lib/siteConfig';
 import { checkMemoryRateLimit, getClientIp } from '../../../lib/rateLimit';
 
 export const prerender = false;
@@ -105,7 +106,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       );
     }
 
-    const wallet = buildGoogleWalletSaveUrl(member);
+    const wallet = buildGoogleWalletSaveUrl(member, getRequestOrigin(request));
     if (wallet.objectId && member.google_wallet_object_id !== wallet.objectId) {
       updateMemberWalletObjectId(member.id, wallet.objectId).catch(() => {});
       member.google_wallet_object_id = wallet.objectId;

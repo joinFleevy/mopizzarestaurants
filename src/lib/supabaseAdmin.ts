@@ -4,6 +4,7 @@ import { getIdempotentResult, setIdempotentResult } from './rateLimit';
 import {
   DatabaseAdminError,
   pbCreate,
+  pbDelete,
   pbEscape,
   pbFirstOrNull,
   pbGetOne,
@@ -373,12 +374,9 @@ export async function applyMemberTransaction(input: {
     const nextLifetime = member.lifetime_points + Math.max(input.pointsDelta, 0);
     const nextVisits = member.visits_count + (input.txType === 'earn' ? 1 : 0);
 
-    const updatedMemberRaw = await pbUpdate<PbClubMemberRecord>('mo_club_members', member.id, {
-      points_balance: nextBalance,
-      lifetime_points: nextLifetime,
-      visits_count: nextVisits
-    });
-
+    // Ledger-first: insert the transaction row BEFORE updating member balance so
+    // PocketBase's unique idempotency_key index atomically rejects duplicates
+    // without ever inflating points_balance.
     let createdTxRaw: PbClubTxRecord;
     try {
       createdTxRaw = await pbCreate<PbClubTxRecord>('mo_club_transactions', {
@@ -400,14 +398,29 @@ export async function applyMemberTransaction(input: {
           `idempotency_key='${pbEscape(cleanIdempotencyKey)}'`
         );
         if (dupTx) {
-          const currentMember = (await findMemberById(dupTx.member_id)) || mapMemberRecord(updatedMemberRaw);
-          return {
+          const currentMember = (await findMemberById(dupTx.member_id)) || member;
+          const dupRes = {
             member: currentMember,
             transaction: mapTxRecord(dupTx),
             duplicate: true
           };
+          setIdempotentResult(`tx:${cleanIdempotencyKey}`, dupRes);
+          return dupRes;
         }
       }
+      throw err;
+    }
+
+    let updatedMemberRaw: PbClubMemberRecord;
+    try {
+      updatedMemberRaw = await pbUpdate<PbClubMemberRecord>('mo_club_members', member.id, {
+        points_balance: nextBalance,
+        lifetime_points: nextLifetime,
+        visits_count: nextVisits
+      });
+    } catch (err) {
+      // Compensating rollback: remove the orphan ledger row if balance update failed
+      await pbDelete('mo_club_transactions', createdTxRaw.id).catch(() => {});
       throw err;
     }
 

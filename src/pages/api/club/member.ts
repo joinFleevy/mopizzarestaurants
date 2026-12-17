@@ -7,6 +7,7 @@ import {
   normalizeMemberCode
 } from '../../../lib/supabaseAdmin';
 import { buildGoogleWalletSaveUrl } from '../../../lib/googleWallet';
+import { getRequestOrigin } from '../../../lib/siteConfig';
 import { checkMemoryRateLimit, getClientIp } from '../../../lib/rateLimit';
 
 export const prerender = false;
@@ -55,7 +56,7 @@ export const GET: APIRoute = async ({ request, clientAddress }) => {
     }
 
     const transactions = await getMemberTransactions(member.id, 10);
-    const wallet = buildGoogleWalletSaveUrl(member);
+    const wallet = buildGoogleWalletSaveUrl(member, getRequestOrigin(request));
 
     return new Response(
       JSON.stringify({

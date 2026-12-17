@@ -70,7 +70,7 @@ function buildLoyaltyClass(classId: string) {
     },
     programLogo: {
       sourceUri: {
-        uri: `${getSiteUrl()}/favicon-192x192.png`
+        uri: mediaUrl('/favicon-192x192.png')
       },
       contentDescription: {
         defaultValue: { language: 'fr', value: 'MO PIZZA Logo' }
@@ -138,7 +138,10 @@ function buildLoyaltyObject(classId: string, objectId: string, member: MoClubMem
   };
 }
 
-export function buildGoogleWalletSaveUrl(member: MoClubMember): {
+export function buildGoogleWalletSaveUrl(
+  member: MoClubMember,
+  requestOrigin?: string
+): {
   configured: boolean;
   saveUrl: string | null;
   objectId: string | null;
@@ -151,11 +154,14 @@ export function buildGoogleWalletSaveUrl(member: MoClubMember): {
 
   const { classId, objectId } = getGoogleWalletIds(creds.issuerId, member.member_code);
   const nowSec = Math.floor(Date.now() / 1000);
-  const configuredSite = getServerEnv('PUBLIC_SITE_URL').trim().replace(/\/+$/, '');
+  const siteOrigin = getSiteUrl();
+  const cleanRequestOrigin = String(requestOrigin || '').trim().replace(/\/+$/, '');
   const origins = Array.from(
-    new Set([PRODUCTION_SITE, configuredSite, 'http://localhost:4321'].filter(Boolean))
+    new Set([siteOrigin, cleanRequestOrigin, 'http://localhost:4321'].filter(Boolean))
   );
 
+  // Class ${classId} is already created & approved on Google Wallet servers,
+  // so only the per-member loyaltyObject needs to be signed in the Save JWT.
   const claims = {
     iss: creds.clientEmail,
     aud: 'google',
@@ -163,7 +169,6 @@ export function buildGoogleWalletSaveUrl(member: MoClubMember): {
     iat: nowSec,
     origins,
     payload: {
-      loyaltyClasses: [buildLoyaltyClass(classId)],
       loyaltyObjects: [buildLoyaltyObject(classId, objectId, member)]
     }
   };

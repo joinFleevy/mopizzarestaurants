@@ -144,7 +144,10 @@ function walkFiles(dir) {
 
 async function main() {
   const dirs = ['images', 'vids', 'docs'].map((d) => path.join(PUBLIC_DIR, d));
-  const files = dirs.flatMap(walkFiles);
+  const extraFiles = ['favicon-192x192.png']
+    .map((f) => path.join(PUBLIC_DIR, f))
+    .filter((f) => fs.existsSync(f));
+  const files = [...dirs.flatMap(walkFiles), ...extraFiles];
   console.log(`Uploading ${files.length} files to R2 bucket "${R2_PUBLIC_BUCKET}"...`);
 
   for (const filePath of files) {
