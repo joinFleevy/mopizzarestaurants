@@ -361,8 +361,8 @@ export const FranchisePage = () => {
         {liveAnnouncement}
       </div>
 
-      {/* Sticky Editorial Header */}
-      <header className="sticky top-0 z-40 bg-[#FBFAF7]/92 backdrop-blur-md border-b border-[#171411]/10">
+      {/* Editorial Header (scrolls naturally with page) */}
+      <header className="relative z-40 bg-[#FBFAF7] border-b border-[#171411]/10">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-[76px] flex items-center justify-between gap-3">
           <a href="/" className="flex items-center gap-2.5 shrink-0">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-[#ED732D] border border-[#171411]/15 overflow-hidden shrink-0">

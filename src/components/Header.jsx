@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Menu, X, PhoneCall, ShoppingBag, ArrowRight, ArrowLeft } from 'lucide-react';
 import { locales } from './locales.js';
 import { useCart } from './CartContext.jsx';
@@ -13,15 +13,7 @@ export const Header = ({ lang, setLang, onOpenOrder }) => {
   const { isOpen: isBranchOpen } = useBranchStatus();
   const NavArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
-  const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 12);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   const navLinks = [
     { href: '#menu', label: navT.menu || 'Menu' },
@@ -42,11 +34,7 @@ export const Header = ({ lang, setLang, onOpenOrder }) => {
 
   return (
     <header
-      className={`mo-header-in sticky top-0 z-50 bg-[#FBFAF7]/92 backdrop-blur-md transition-[border-color,box-shadow] duration-200 ${
-        isScrolled || mobileMenuOpen
-          ? 'border-b border-[#171411]/12 shadow-[0_4px_24px_rgba(23,20,17,0.05)]'
-          : 'border-b border-transparent'
-      }`}
+      className="mo-header-in relative z-50 bg-[#FBFAF7] border-b border-[#171411]/10"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-[76px] flex items-center justify-between gap-2 sm:gap-4">

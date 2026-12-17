@@ -370,3 +370,193 @@ export async function syncGoogleWalletPoints(
     };
   }
 }
+
+export interface WalletClassMessage {
+  id: string;
+  header: string;
+  body: string;
+  messageType: string;
+  sentAt: string | null;
+}
+
+export async function listGoogleWalletClassMessages(): Promise<{
+  configured: boolean;
+  classId: string | null;
+  recentMessages: WalletClassMessage[];
+  pushesLast24h: number;
+  maxPushesPer24h: number;
+  error?: string;
+}> {
+  const creds = getWalletCredentials();
+  if (!creds) {
+    return {
+      configured: false,
+      classId: null,
+      recentMessages: [],
+      pushesLast24h: 0,
+      maxPushesPer24h: 3
+    };
+  }
+
+  const { classId } = getGoogleWalletIds(creds.issuerId, 'X');
+  try {
+    const token = await getGoogleWalletAccessToken();
+    if (!token) {
+      return {
+        configured: false,
+        classId,
+        recentMessages: [],
+        pushesLast24h: 0,
+        maxPushesPer24h: 3
+      };
+    }
+
+    const res = await fetch(
+      `https://walletobjects.googleapis.com/walletobjects/v1/loyaltyClass/${encodeURIComponent(classId)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` }
+      }
+    );
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      return {
+        configured: true,
+        classId,
+        recentMessages: [],
+        pushesLast24h: 0,
+        maxPushesPer24h: 3,
+        error: `Google Wallet HTTP ${res.status}: ${errText.slice(0, 160)}`
+      };
+    }
+
+    const cls = (await res.json()) as {
+      messages?: Array<{ id?: string; header?: string; body?: string; messageType?: string }>;
+    };
+    const rawList = Array.isArray(cls.messages) ? cls.messages : [];
+    const nowMs = Date.now();
+    const cutoffMs = nowMs - 24 * 60 * 60 * 1000;
+
+    let pushesLast24h = 0;
+    const mapped: WalletClassMessage[] = rawList.map((m, idx) => {
+      const id = String(m.id || `msg_${idx}`);
+      const match = id.match(/^hq_broadcast_(\d+)$/);
+      let sentAt: string | null = null;
+      if (match) {
+        const ts = Number(match[1]);
+        if (Number.isFinite(ts) && ts > 0) {
+          sentAt = new Date(ts).toISOString();
+          if (m.messageType === 'TEXT_AND_NOTIFY' && ts >= cutoffMs) {
+            pushesLast24h += 1;
+          }
+        }
+      }
+      return {
+        id,
+        header: String(m.header || ''),
+        body: String(m.body || ''),
+        messageType: String(m.messageType || 'TEXT'),
+        sentAt
+      };
+    });
+
+    const recentMessages = mapped.reverse().slice(0, 15);
+    return {
+      configured: true,
+      classId,
+      recentMessages,
+      pushesLast24h,
+      maxPushesPer24h: 3
+    };
+  } catch (err) {
+    return {
+      configured: true,
+      classId,
+      recentMessages: [],
+      pushesLast24h: 0,
+      maxPushesPer24h: 3,
+      error: err instanceof Error ? err.message : 'WALLET_FETCH_ERROR'
+    };
+  }
+}
+
+export async function sendGoogleWalletClassBroadcast(input: {
+  header: string;
+  body: string;
+  notify?: boolean;
+}): Promise<
+  | { ok: true; messageId: string; classId: string }
+  | { ok: false; status: number; code: string; error: string }
+> {
+  const creds = getWalletCredentials();
+  if (!creds) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'WALLET_NOT_CONFIGURED',
+      error: 'Google Wallet non configuré sur le serveur.'
+    };
+  }
+
+  const { classId } = getGoogleWalletIds(creds.issuerId, 'X');
+  try {
+    const token = await getGoogleWalletAccessToken();
+    if (!token) {
+      return {
+        ok: false,
+        status: 503,
+        code: 'NO_ACCESS_TOKEN',
+        error: "Impossible d'obtenir le jeton OAuth2 Google Wallet."
+      };
+    }
+
+    const messageId = `hq_broadcast_${Date.now()}`;
+    const messageType = input.notify === false ? 'TEXT' : 'TEXT_AND_NOTIFY';
+
+    const res = await fetch(
+      `https://walletobjects.googleapis.com/walletobjects/v1/loyaltyClass/${encodeURIComponent(classId)}/addMessage`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          message: {
+            id: messageId,
+            header: input.header.trim(),
+            body: input.body.trim(),
+            messageType
+          }
+        })
+      }
+    );
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      if (res.status === 429 || /QuotaExceeded/i.test(errText)) {
+        return {
+          ok: false,
+          status: 429,
+          code: 'QUOTA_EXCEEDED',
+          error: 'Quota Google Wallet atteint (max 3 notifications push par 24h).'
+        };
+      }
+      return {
+        ok: false,
+        status: res.status >= 400 && res.status < 600 ? res.status : 502,
+        code: 'WALLET_BROADCAST_ERROR',
+        error: `Erreur Google Wallet (${res.status}): ${errText.slice(0, 180)}`
+      };
+    }
+
+    return { ok: true, messageId, classId };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      code: 'WALLET_BROADCAST_ERROR',
+      error: err instanceof Error ? err.message : 'Erreur réseau Google Wallet.'
+    };
+  }
+}

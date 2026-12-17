@@ -20,6 +20,7 @@ export const adminLocales = {
       club: 'Caisse MO CLUB',
       customers: 'Clients',
       franchises: 'Franchises',
+      push: 'Push Wallet',
       team: 'Équipe (6)'
     },
     refresh: 'Actualiser',
@@ -114,6 +115,56 @@ export const adminLocales = {
         revenue: 'CA Livré'
       },
       empty: 'Aucun client ne correspond à cette recherche.'
+    },
+    push: {
+      title: 'Push Google Wallet HQ',
+      subtitle:
+        'Diffusez une annonce directement sur l’écran verrouillé de tous les clients ayant enregistré la carte MO CLUB dans Google Wallet.',
+      classLabel: 'Classe active',
+      quotaLabel: 'Pushs 24h',
+      quotaHint: 'Limite Google Wallet : 3 notifications push par 24h.',
+      presetsLabel: 'Modèles rapides (Démo)',
+      presets: [
+        {
+          id: 'double_pts',
+          label: 'Points x2 ce soir',
+          header: 'Ce soir : Points MO CLUB x2 !',
+          body: 'Commandez ou passez en agence avant minuit pour doubler vos points MO CLUB sur toutes les pizzas.'
+        },
+        {
+          id: 'morad_visit',
+          label: 'Morad Oudia en agence',
+          header: 'Morad Oudia vous attend à Oran !',
+          body: 'Passez à l’agence Akid Lotfi ce soir à 20h et scannez votre carte MO CLUB.'
+        },
+        {
+          id: 'new_vip',
+          label: 'Nouvelle Pizza VIP',
+          header: 'Nouvelle Pizza VIP disponible !',
+          body: 'Découvrez notre nouvelle création en agence ou commandez en livraison dès maintenant.'
+        }
+      ],
+      headerLabel: 'Titre de la notification',
+      headerPlaceholder: 'Ex : Ce soir : Points MO CLUB x2 !',
+      bodyLabel: 'Message',
+      bodyPlaceholder: 'Ex : Passez en agence ou commandez avant minuit...',
+      notifyLabel: 'Envoyer une notification sur l’écran verrouillé (TEXT_AND_NOTIFY)',
+      notifyHint: 'Décochez pour ajouter le message au dos de la carte sans réveiller le téléphone.',
+      previewLabel: 'Aperçu écran verrouillé Android',
+      previewApp: 'Google Wallet · MO PIZZA',
+      previewNow: 'Maintenant',
+      previewEmptyHeader: 'Titre de votre annonce',
+      previewEmptyBody: 'Le texte de votre notification apparaîtra ici en direct.',
+      sendBtn: 'Préparer l’envoi',
+      confirmPrompt: 'Confirmer l’envoi à tous les détenteurs de la carte MO CLUB ?',
+      confirmBtn: 'Confirmer & Envoyer',
+      cancelBtn: 'Annuler',
+      sendingBtn: 'Envoi...',
+      sentToast: 'Notification envoyée à Google Wallet !',
+      historyTitle: 'Dernières diffusions envoyées',
+      historyEmpty: 'Aucune diffusion envoyée sur cette classe pour le moment.',
+      typePush: 'Push + Carte',
+      typeSilent: 'Carte seule'
     }
   },
   ar: {
@@ -136,6 +187,7 @@ export const adminLocales = {
       club: 'صندوق MO CLUB',
       customers: 'الزبائن',
       franchises: 'الفرانشايز',
+      push: 'إشعارات Wallet',
       team: 'الفريق (6)'
     },
     refresh: 'تحديث',
@@ -230,6 +282,56 @@ export const adminLocales = {
         revenue: 'إجمالي التوصيل'
       },
       empty: 'لا يوجد زبائن مطابقون لهذا البحث.'
+    },
+    push: {
+      title: 'إشعارات Google Wallet للإدارة',
+      subtitle:
+        'أرسل إعلاناً مباشرة إلى شاشة قفل الهاتف لكل زبون حفظ بطاقة MO CLUB في Google Wallet.',
+      classLabel: 'الفئة النشطة',
+      quotaLabel: 'إشعارات 24 سا',
+      quotaHint: 'حد Google Wallet: بحد أقصى 3 إشعارات خلال 24 ساعة.',
+      presetsLabel: 'نماذج سريعة (للتجربة)',
+      presets: [
+        {
+          id: 'double_pts',
+          label: 'نقاط مضاعفة الليلة',
+          header: 'الليلة: نقاط MO CLUB ×2 !',
+          body: 'اطلب عبر الموقع أو تفضل للفرع قبل منتصف الليل لمضاعفة نقاطك على جميع البيتزا.'
+        },
+        {
+          id: 'morad_visit',
+          label: 'مراد عودية في الفرع',
+          header: 'مراد عودية في انتظاركم بوهران !',
+          body: 'زورونا في فرع عقيد لطفي الليلة على الساعة 20:00 وامسحوا بطاقة MO CLUB.'
+        },
+        {
+          id: 'new_vip',
+          label: 'بيتزا VIP جديدة',
+          header: 'بيتزا VIP جديدة متوفرة الآن !',
+          body: 'اكتشفوا وصفتنا الجديدة في الفرع أو اطلبوا التوصيل مباشرة.'
+        }
+      ],
+      headerLabel: 'عنوان الإشعار',
+      headerPlaceholder: 'مثال: الليلة نقاط MO CLUB ×2 !',
+      bodyLabel: 'نص الرسالة',
+      bodyPlaceholder: 'مثال: اطلب أو تفضل للفرع قبل منتصف الليل...',
+      notifyLabel: 'إرسال إشعار على شاشة القفل (TEXT_AND_NOTIFY)',
+      notifyHint: 'ألغِ التحديد لإضافة الرسالة داخل البطاقة فقط بدون تنبيه.',
+      previewLabel: 'معاينة شاشة قفل أندرويد',
+      previewApp: 'Google Wallet · MO PIZZA',
+      previewNow: 'الآن',
+      previewEmptyHeader: 'عنوان الإعلان',
+      previewEmptyBody: 'سيظهر نص الإشعار هنا مباشرة قبل الإرسال.',
+      sendBtn: 'تجهيز الإرسال',
+      confirmPrompt: 'تأكيد الإرسال لجميع حاملي بطاقة MO CLUB؟',
+      confirmBtn: 'تأكيد وإرسال',
+      cancelBtn: 'إلغاء',
+      sendingBtn: 'جاري الإرسال...',
+      sentToast: 'تم إرسال الإشعار عبر Google Wallet !',
+      historyTitle: 'آخر الإشعارات المرسلة',
+      historyEmpty: 'لم يتم إرسال أي إشعار عام لهذه الفئة بعد.',
+      typePush: 'إشعار + بطاقة',
+      typeSilent: 'داخل البطاقة فقط'
     }
   }
 };

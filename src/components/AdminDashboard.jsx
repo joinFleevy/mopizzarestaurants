@@ -22,12 +22,14 @@ import {
   ChevronDown,
   ChevronUp,
   Contact,
-  Building2
+  Building2,
+  Megaphone
 } from 'lucide-react';
 import branchesInfo from '../data/branches_info.json';
 import { StaffScanner } from './StaffScanner.jsx';
 import { AdminCustomersPanel } from './AdminCustomersPanel.jsx';
 import { AdminFranchisesPanel } from './AdminFranchisesPanel.jsx';
+import { AdminPushPanel } from './AdminPushPanel.jsx';
 import { adminLocales } from './adminLocales.js';
 import {
   SOUND_PRESETS,
@@ -87,6 +89,7 @@ export const AdminDashboard = () => {
   const [branchFilter, setBranchFilter] = useState('all');
   const [customersRefreshNonce, setCustomersRefreshNonce] = useState(0);
   const [franchisesRefreshNonce, setFranchisesRefreshNonce] = useState(0);
+  const [pushRefreshNonce, setPushRefreshNonce] = useState(0);
   const [newFranchisesCount, setNewFranchisesCount] = useState(0);
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(false);
 
@@ -1312,6 +1315,20 @@ export const AdminDashboard = () => {
 
                   <button
                     type="button"
+                    data-admin-tab="push"
+                    onClick={() => setActiveTab('push')}
+                    className={`min-h-[44px] px-4 py-2 rounded-[4px] font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                      activeTab === 'push'
+                        ? 'bg-[#15110D] text-white shadow-[0_4px_12px_rgba(23,20,17,0.14)]'
+                        : 'bg-white hover:bg-[#F1EEE7] text-[#3C372F] hover:text-[#171411] border border-[#171411]/12'
+                    }`}
+                  >
+                    <Megaphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{t.tabs.push}</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setActiveTab('team')}
                     className={`min-h-[44px] px-4 py-2 rounded-[4px] font-sans font-bold text-[13px] uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors ${
                       activeTab === 'team'
@@ -1326,7 +1343,10 @@ export const AdminDashboard = () => {
               )}
             </div>
 
-            {(activeTab === 'orders' || activeTab === 'customers' || activeTab === 'franchises') && (
+            {(activeTab === 'orders' ||
+              activeTab === 'customers' ||
+              activeTab === 'franchises' ||
+              activeTab === 'push') && (
               <button
                 type="button"
                 onClick={() =>
@@ -1334,7 +1354,9 @@ export const AdminDashboard = () => {
                     ? fetchOrders(true)
                     : activeTab === 'customers'
                     ? setCustomersRefreshNonce((n) => n + 1)
-                    : setFranchisesRefreshNonce((n) => n + 1)
+                    : activeTab === 'franchises'
+                    ? setFranchisesRefreshNonce((n) => n + 1)
+                    : setPushRefreshNonce((n) => n + 1)
                 }
                 className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-white hover:bg-[#F1EEE7] text-[#171411] border border-[#171411]/15 font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
@@ -1573,6 +1595,15 @@ export const AdminDashboard = () => {
               lang={adminLang}
               refreshNonce={franchisesRefreshNonce}
               onNewCountChange={setNewFranchisesCount}
+              onSessionExpired={() => setUser(null)}
+            />
+          )}
+
+          {/* TAB 5: HQ GOOGLE WALLET PUSH BROADCAST */}
+          {activeTab === 'push' && user.role === 'super_admin' && (
+            <AdminPushPanel
+              lang={adminLang}
+              refreshNonce={pushRefreshNonce}
               onSessionExpired={() => setUser(null)}
             />
           )}
