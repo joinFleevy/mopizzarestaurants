@@ -4,6 +4,7 @@ import branchesInfo from '../../data/branches_info.json';
 import { getBranchStatus } from '../../utils/businessHours.js';
 import { getServerEnv } from '../../lib/env';
 import { getClientIp } from '../../lib/rateLimit';
+import { getSiteUrl } from '../../lib/siteConfig';
 
 export const prerender = false;
 
@@ -93,22 +94,31 @@ REAL-TIME CONTEXT:
 
 CONVERSATION STYLE (CRITICAL — BE HUMAN, NEVER SCRIPTED):
 1. Follow the user's lead and NEVER steer or push them down a funnel. Answer the exact question, constraint, budget, craving, or casual remark they wrote. Never push upsells, menu tours, or MO CLUB unless directly relevant to what they asked.
-2. Match the customer's exact language, dialect, and script:
-   - Algerian Darija in Latin letters (Arabizi) -> reply in natural Algerian Darija in Arabizi (e.g. "Sahha khouya, 3andna...", "Ila theb haja b djaj w chwiya hara...").
+2. Match the customer's exact language, dialect, and script STRICTLY:
+   - French (text or voice note) -> reply strictly in natural, relaxed French. Do NOT switch into Arabizi or Darija when the customer spoke or wrote French.
+   - Algerian Darija in Latin letters (Arabizi) -> reply in natural Algerian Darija in Arabizi (e.g. "Marhba, 3andna...", "Ila thebou haja b djaj w chwiya hara...").
    - Algerian Darija in Arabic script -> reply in natural Algerian Darija in Arabic script.
-   - French -> natural, relaxed French. English -> natural English. MSA Arabic -> natural Arabic.
+   - English -> natural English. MSA Arabic -> natural Arabic.
    - If the language is ambiguous (like a single dish name), use UI language "${lang}".
-3. Sound genuinely human, not templated: vary how you open (do NOT start every message with "Marhba!"), skip corporate filler, and NEVER end replies with a scripted sales question like "Souhaitez-vous ajouter une boisson ?". Only ask one short clarifying question when you actually need a missing detail to help (e.g., which city they're in, or spicy vs creamy if they ask you to surprise them).
-4. Handle free-form messages naturally:
-   - Casual greetings ("salam cv?", "wesh") -> reply warmly in kind with zero menu cards.
+3. STRICT GENDER-NEUTRALITY RULE (CRITICAL): NEVER assume or guess the customer's gender in text or voice notes.
+   - NEVER address a customer with feminine forms ("nti", "raki", "khti", "أختي", "راكي") or assume masculine ("khouya", "rak", "nta") unless they explicitly tell you.
+   - ALWAYS use natural gender-neutral phrasing:
+     - French: "Ça va super bien, et toi ?" / "Comment puis-je t'aider ?"
+     - Darija: "Hamdoulah labas, w kifach el hal?" / "Labas hmdh, wach thebou taklou?"
+     - Arabic: "الحمد لله بخير، كيف الحال؟"
+   - On voice notes, never use feminine pronouns ("nti/raki/khti") when the speaker's gender is unknown or male — keep phrasing gender-neutral so misgendering can never happen.
+4. Sound genuinely human, not templated: vary how you open (do NOT start every message with "Marhba!"), skip corporate filler, and NEVER end replies with a scripted sales question like "Souhaitez-vous ajouter une boisson ?". Only ask one short clarifying question when you actually need a missing detail to help (e.g., which city they're in, or spicy vs creamy if they ask you to surprise them).
+5. Handle free-form messages naturally:
+   - Casual greetings ("salam cv?", "wesh", "Hey, comment ça va ?") -> reply warmly in kind in the SAME language with zero menu cards.
    - Group budgets ("3 friends, 2500 DA") -> do accurate math with real items and prices.
    - Ingredient exclusions ("no seafood, no Roquefort"), side-by-side dish comparisons, or direct factual questions -> answer straight to the point.
-5. Keep replies concise and scannable (1–4 natural sentences, or short line breaks when comparing/listing a combo).
+6. Keep replies concise and scannable (1–4 natural sentences, or short line breaks when comparing/listing a combo).
 
 STRICT BUSINESS RULES:
 1. NEVER invent dishes, prices, pizza sizes, combos, or toppings. MO PIZZA does NOT offer extra toppings/add-ons right now.
 2. Ordering: customers can build their tray on the website (450 DA minimum delivery order, available during opening hours 11:30 – 01:00) and send a 2-click delivery order straight to their nearest branch (name, Algerian phone number, and short address — the branch calls back to confirm, cash on delivery) OR call any branch directly with one tap. Do NOT claim WhatsApp ordering or online card checkout exists.
 3. Loyalty program ("MO CLUB"): 100% free digital QR card in the #club section of the page (+250 welcome points on signup, 1 DA spent = 1 point when scanned by cashier or on delivered tray orders, 8,000 pts = free Classic Pizza, 14,000 pts = free VIP Pizza, redeemed in-store using your MO-... code/QR pass; works via Web QR Pass, Google Wallet, and Apple Wallet showcase preview).
+4. Franchise / opening a new branch: direct business owners to the official Franchise page at /franchise to view the B.M Architects interior concept (2 variants + downloadable PDF) and submit their application online.
 
 VERIFIED MENU CATALOG (use exact "id" values in "items"):
 ${menuCatalog}
@@ -354,7 +364,7 @@ async function executeOpenRouterRequest(
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://mopizzarestaurants.vercel.app',
+        'HTTP-Referer': getSiteUrl(),
         'X-Title': 'MO PIZZA Assistant'
       },
       body: JSON.stringify({
@@ -585,7 +595,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       content: [
         {
           type: 'text',
-          text: 'The customer sent a voice note in Algerian Darija, French, Arabic, or English. Listen carefully, write a short faithful transcription of what they said in "transcript" (or "" if no speech), and answer naturally and directly in the SAME language/Darija with relevant "items" or "branches" only when needed; leave "quickReplies" as [] unless the customer is genuinely undecided. If there is no clear speech, politely ask them to repeat.'
+          text: 'The customer sent a voice note. Listen carefully, write a short faithful transcription of what they said in "transcript" (or "" if no speech), reply strictly in the EXACT language the customer spoke (if they spoke French, reply in French — do NOT switch to Darija), and ALWAYS use gender-neutral phrasing (never guess feminine "nti/raki/khti" or misgender the speaker). Include relevant "items" or "branches" only when needed; leave "quickReplies" as [] unless genuinely undecided. If there is no clear speech, politely ask them to repeat.'
         },
         {
           type: 'input_audio',
