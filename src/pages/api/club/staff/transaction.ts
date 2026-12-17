@@ -139,7 +139,12 @@ export const POST: APIRoute = async ({ request }) => {
 
       const [walletSync, transactions] = await Promise.all([
         result.member.google_wallet_object_id && !result.duplicate
-          ? syncGoogleWalletPoints(result.member)
+          ? syncGoogleWalletPoints(result.member, {
+              previousPoints: Math.max(
+                0,
+                result.member.points_balance - amountDzd * LOYALTY_CONFIG.pointsPerDzd
+              )
+            })
           : Promise.resolve(null),
         getMemberTransactions(result.member.id, 10)
       ]);
@@ -280,7 +285,12 @@ export const POST: APIRoute = async ({ request }) => {
 
       const [walletSync, transactions] = await Promise.all([
         result.member.google_wallet_object_id && !result.duplicate
-          ? syncGoogleWalletPoints(result.member)
+          ? syncGoogleWalletPoints(
+              result.member,
+              pointsDelta > 0
+                ? { previousPoints: Math.max(0, result.member.points_balance - pointsDelta) }
+                : undefined
+            )
           : Promise.resolve(null),
         getMemberTransactions(result.member.id, 10)
       ]);

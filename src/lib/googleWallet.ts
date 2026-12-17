@@ -1,4 +1,5 @@
 import { createSign } from 'node:crypto';
+import branchesInfo from '../data/branches_info.json';
 import { getServerEnv } from './env';
 import { LOYALTY_CONFIG } from './loyaltyConfig';
 import { getSiteUrl } from './siteConfig';
@@ -86,7 +87,27 @@ function buildLoyaltyClass(classId: string) {
     },
     hexBackgroundColor: '#111111',
     countryCode: 'DZ',
-    reviewStatus: 'UNDER_REVIEW'
+    reviewStatus: 'UNDER_REVIEW',
+    locations: branchesInfo.map((b) => ({ latitude: b.lat, longitude: b.lng })),
+    linksModuleData: {
+      uris: [
+        {
+          id: 'order_menu',
+          uri: `${getSiteUrl()}/#menu`,
+          description: 'Commander MO PIZZA'
+        },
+        {
+          id: 'instagram',
+          uri: 'https://www.instagram.com/mopizza.off/',
+          description: 'Instagram @mopizza.off'
+        },
+        {
+          id: 'tiktok',
+          uri: 'https://www.tiktok.com/@mo.pizza_off',
+          description: 'TikTok @mo.pizza_off'
+        }
+      ]
+    }
   };
 }
 
@@ -230,9 +251,51 @@ export async function getGoogleWalletAccessToken(): Promise<string | null> {
   return cachedAccessToken.token;
 }
 
+const ALMOST_CLASSIC_PTS = 6500;
+
+function getCrossedMilestoneMessage(
+  previousPoints: number,
+  nextPoints: number
+): { key: string; header: string; body: string } | null {
+  if (!Number.isFinite(previousPoints) || !Number.isFinite(nextPoints) || nextPoints <= previousPoints) {
+    return null;
+  }
+
+  if (previousPoints < LOYALTY_CONFIG.vipRewardPts && nextPoints >= LOYALTY_CONFIG.vipRewardPts) {
+    return {
+      key: 'vip_unlocked',
+      header: 'Pizza VIP Gratuite débloquée !',
+      body: 'Félicitations ! Vous avez atteint 14 000 MO Points. Présentez votre carte MO CLUB en agence pour votre Pizza VIP offerte.'
+    };
+  }
+
+  if (
+    previousPoints < LOYALTY_CONFIG.classicRewardPts &&
+    nextPoints >= LOYALTY_CONFIG.classicRewardPts
+  ) {
+    return {
+      key: 'classic_unlocked',
+      header: 'Pizza Classique Gratuite débloquée !',
+      body: 'Félicitations ! Vous avez atteint 8 000 MO Points. Présentez votre carte MO CLUB en agence pour votre Pizza Classique offerte.'
+    };
+  }
+
+  if (previousPoints < ALMOST_CLASSIC_PTS && nextPoints >= ALMOST_CLASSIC_PTS) {
+    const remaining = Math.max(0, LOYALTY_CONFIG.classicRewardPts - nextPoints);
+    return {
+      key: 'almost_classic',
+      header: 'Presque une pizza gratuite !',
+      body: `Plus que ${remaining.toLocaleString('fr-FR')} pts pour débloquer votre Pizza Classique Gratuite chez MO PIZZA.`
+    };
+  }
+
+  return null;
+}
+
 export async function syncGoogleWalletPoints(
-  member: MoClubMember
-): Promise<{ synced: boolean; objectId?: string; reason?: string }> {
+  member: MoClubMember,
+  opts?: { previousPoints?: number }
+): Promise<{ synced: boolean; objectId?: string; reason?: string; notifiedMilestone?: string }> {
   const creds = getWalletCredentials();
   if (!creds) {
     return { synced: false, reason: 'WALLET_NOT_CONFIGURED' };
@@ -266,7 +329,39 @@ export async function syncGoogleWalletPoints(
       return { synced: false, objectId, reason: `HTTP_${res.status}` };
     }
 
-    return { synced: true, objectId };
+    let notifiedMilestone: string | undefined;
+    if (typeof opts?.previousPoints === 'number') {
+      const milestone = getCrossedMilestoneMessage(opts.previousPoints, Number(member.points_balance || 0));
+      if (milestone) {
+        try {
+          const msgRes = await fetch(
+            `https://walletobjects.googleapis.com/walletobjects/v1/loyaltyObject/${encodeURIComponent(objectId)}/addMessage`,
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                message: {
+                  id: `${milestone.key}_${Date.now()}`,
+                  header: milestone.header,
+                  body: milestone.body,
+                  messageType: 'TEXT_AND_NOTIFY'
+                }
+              })
+            }
+          );
+          if (msgRes.ok) {
+            notifiedMilestone = milestone.key;
+          }
+        } catch {
+          // Best-effort lock-screen notification; points sync already succeeded.
+        }
+      }
+    }
+
+    return { synced: true, objectId, ...(notifiedMilestone ? { notifiedMilestone } : {}) };
   } catch (err) {
     return {
       synced: false,

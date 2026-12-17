@@ -640,7 +640,8 @@ export async function transitionStaffOrder(input: {
       visits_count: clubResultMember.visits_count
     };
     if (!autoEnrolled && clubResultMember.google_wallet_object_id) {
-      walletSync = await syncGoogleWalletPoints(clubResultMember);
+      const previousPoints = Math.max(0, clubResultMember.points_balance - current.total_dzd);
+      walletSync = await syncGoogleWalletPoints(clubResultMember, { previousPoints });
     }
   } else if (finalOrder.club_member_id) {
     const member = await pbGetOne<Parameters<typeof mapMemberRecord>[0]>(
