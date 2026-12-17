@@ -6,6 +6,7 @@ import menuData from '../data/menu.json';
 import { useCart } from './CartContext.jsx';
 import { trackEvent } from '../utils/analytics.js';
 import { getItemName, formatPrice } from '../utils/menuLocale.js';
+import { mediaUrl } from '../utils/mediaUrl.js';
 
 export const SignatureSpotlight = ({ onOpenOrder }) => {
   const lang = useContext(LangContext);
@@ -44,7 +45,7 @@ export const SignatureSpotlight = ({ onOpenOrder }) => {
         <div className="lg:col-span-6 relative flex items-center justify-center">
           <div className="relative w-full max-w-[440px]">
             <img
-              src="/images/signature-mo-pizza.webp"
+              src={mediaUrl('/images/signature-mo-pizza.webp')}
               alt={getItemName(signatureItem, lang)}
               width="840"
               height="840"

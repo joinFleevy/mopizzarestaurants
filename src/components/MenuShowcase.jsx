@@ -6,6 +6,7 @@ import menuData from '../data/menu.json';
 import { useCart } from './CartContext.jsx';
 import { trackEvent } from '../utils/analytics.js';
 import { getItemName, getItemDesc, formatPrice } from '../utils/menuLocale.js';
+import { mediaUrl } from '../utils/mediaUrl.js';
 
 export const MenuShowcase = () => {
   const lang = useContext(LangContext);
@@ -114,7 +115,7 @@ export const MenuShowcase = () => {
                   {/* Clean Framed Studio Photo */}
                   <div className="aspect-[4/3] w-full rounded-xl bg-[#F7F4EE] overflow-hidden mb-4">
                     <img
-                      src={item.image}
+                      src={mediaUrl(item.image)}
                       alt={itemName}
                       width="400"
                       height="300"

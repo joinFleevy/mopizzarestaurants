@@ -3,6 +3,7 @@ import '../components/index.css';
 import App from '../components/App.jsx';
 import branchesInfo from '../data/branches_info.json';
 import { getSiteUrl } from '../lib/siteConfig';
+import { mediaUrl } from '../utils/mediaUrl.js';
 
 const SITE_URL = getSiteUrl();
 
@@ -38,7 +39,7 @@ const jsonLd = {
         '@id': `${SITE_URL}/#branch-${b.id}`,
         name: `MO PIZZA — ${branchName}`,
         url: SITE_URL,
-        image: `${SITE_URL}/images/og-image.jpg?v=3`,
+        image: mediaUrl('/images/og-image.jpg?v=3'),
         telephone,
         priceRange: '$$',
         servesCuisine: ['Pizza', 'Street Food', 'Fast Casual'],
@@ -90,8 +91,8 @@ const jsonLd = {
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@700;800;900&family=Cairo:wght@400;600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="preload" href="/images/hero-editorial-mobile.webp" as="image" type="image/webp" media="(max-width: 767px)" fetchpriority="high" />
-    <link rel="preload" href="/images/hero-editorial.webp" as="image" type="image/webp" media="(min-width: 768px)" fetchpriority="high" />
+    <link rel="preload" href={mediaUrl('/images/hero-editorial-mobile.webp')} as="image" type="image/webp" media="(max-width: 767px)" fetchpriority="high" />
+    <link rel="preload" href={mediaUrl('/images/hero-editorial.webp')} as="image" type="image/webp" media="(min-width: 768px)" fetchpriority="high" />
     <meta name="description" content="MO PIZZA — Le restaurant officiel de Morad Oudia en Algérie. Commandez en ligne, cumulez vos points MO CLUB et retrouvez nos 5 agences à Alger, Oran, Batna et Mostaganem." />
     <meta name="theme-color" content="#FBFAF7" />
 
@@ -100,7 +101,7 @@ const jsonLd = {
     <meta property="og:url" content={`${SITE_URL}/`} />
     <meta property="og:title" content="MO PIZZA | Le Restaurant Officiel de Morad Oudia" />
     <meta property="og:description" content="Bien plus que de la pizza. Commandez en ligne, cumulez vos points MO CLUB et retrouvez nos 5 agences : Alger, Oran, Batna et Mostaganem." />
-    <meta property="og:image" content={`${SITE_URL}/images/og-image.jpg?v=3`} />
+    <meta property="og:image" content={mediaUrl('/images/og-image.jpg?v=3')} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="MO PIZZA — Le Restaurant Officiel de Morad Oudia · Commander en ligne & MO CLUB" />
@@ -113,7 +114,7 @@ const jsonLd = {
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="MO PIZZA | Le Restaurant Officiel de Morad Oudia" />
     <meta name="twitter:description" content="Bien plus que de la pizza. Commandez en ligne, cumulez vos points MO CLUB et retrouvez nos 5 agences : Alger, Oran, Batna et Mostaganem." />
-    <meta name="twitter:image" content={`${SITE_URL}/images/og-image.jpg?v=3`} />
+    <meta name="twitter:image" content={mediaUrl('/images/og-image.jpg?v=3')} />
 
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <meta name="generator" content={Astro.generator} />

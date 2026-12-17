@@ -23,6 +23,7 @@ import { useCart } from './CartContext.jsx';
 import branchesInfo from '../data/branches_info.json';
 import menuData from '../data/menu.json';
 import { useBranchStatus } from '../utils/businessHours.js';
+import { mediaUrl } from '../utils/mediaUrl.js';
 import { copyTextToClipboard } from '../utils/clipboard.js';
 import { trackEvent } from '../utils/analytics.js';
 import { LOYALTY_CONFIG } from '../lib/loyaltyConfig';
@@ -581,7 +582,7 @@ export const OrderModal = ({
               className="flex-shrink-0 bg-white border border-[#171411]/12 rounded-xl p-2 flex items-center gap-2.5 min-w-[205px] max-w-[235px]"
             >
               <img
-                src={item.image}
+                src={mediaUrl(item.image)}
                 alt={itemName}
                 className="w-10 h-10 rounded-lg object-cover bg-[#F7F4EE] shrink-0"
                 width="40"
@@ -938,7 +939,7 @@ export const OrderModal = ({
                         <div key={entry.item.id} className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2.5">
                           <div className="flex items-center gap-2.5 min-w-0 flex-1">
                             <img
-                              src={entry.item.image || '/images/menu/margarita.webp'}
+                              src={mediaUrl(entry.item.image || '/images/menu/margarita.webp')}
                               alt={entryName}
                               className="w-10 h-10 rounded-lg object-cover shrink-0 bg-[#F7F4EE]"
                             />
@@ -989,7 +990,7 @@ export const OrderModal = ({
                 <div className="flex items-center gap-3 p-3 bg-white border border-[#171411]/10 rounded-xl">
                   <div className="w-14 h-14 rounded-lg overflow-hidden shrink-0 bg-[#F7F4EE]">
                     <img
-                      src={selectedItem.image || '/images/menu/margarita.webp'}
+                      src={mediaUrl(selectedItem.image || '/images/menu/margarita.webp')}
                       alt={getItemName(selectedItem, lang)}
                       className="w-full h-full object-cover"
                       width="56"

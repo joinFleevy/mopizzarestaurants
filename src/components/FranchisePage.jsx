@@ -14,19 +14,20 @@ import {
 } from 'lucide-react';
 import { franchiseLocales } from './franchiseLocales.js';
 import branchesInfo from '../data/branches_info.json';
+import { mediaUrl } from '../utils/mediaUrl.js';
 
 const CONCEPT_ITEMS = [
-  { id: 'v1-1', variant: 'v1', src: '/images/franchise/concept-v1-1.webp' },
-  { id: 'v1-2', variant: 'v1', src: '/images/franchise/concept-v1-2.webp' },
-  { id: 'v1-3', variant: 'v1', src: '/images/franchise/concept-v1-3.webp' },
-  { id: 'v1-4', variant: 'v1', src: '/images/franchise/concept-v1-4.webp' },
-  { id: 'v2-1', variant: 'v2', src: '/images/franchise/concept-v2-1.webp' },
-  { id: 'v2-2', variant: 'v2', src: '/images/franchise/concept-v2-2.webp' },
-  { id: 'v2-3', variant: 'v2', src: '/images/franchise/concept-v2-3.webp' },
-  { id: 'v2-4', variant: 'v2', src: '/images/franchise/concept-v2-4.webp' }
+  { id: 'v1-1', variant: 'v1', src: mediaUrl('/images/franchise/concept-v1-1.webp') },
+  { id: 'v1-2', variant: 'v1', src: mediaUrl('/images/franchise/concept-v1-2.webp') },
+  { id: 'v1-3', variant: 'v1', src: mediaUrl('/images/franchise/concept-v1-3.webp') },
+  { id: 'v1-4', variant: 'v1', src: mediaUrl('/images/franchise/concept-v1-4.webp') },
+  { id: 'v2-1', variant: 'v2', src: mediaUrl('/images/franchise/concept-v2-1.webp') },
+  { id: 'v2-2', variant: 'v2', src: mediaUrl('/images/franchise/concept-v2-2.webp') },
+  { id: 'v2-3', variant: 'v2', src: mediaUrl('/images/franchise/concept-v2-3.webp') },
+  { id: 'v2-4', variant: 'v2', src: mediaUrl('/images/franchise/concept-v2-4.webp') }
 ];
 
-const PDF_URL = '/docs/MO_PIZZA_Local.pdf';
+const PDF_URL = mediaUrl('/docs/MO_PIZZA_Local.pdf');
 
 const InstagramIcon = ({ size = 18 }) => (
   <svg
@@ -362,8 +363,8 @@ export const FranchisePage = () => {
 
   const heroImage =
     heroVariant === 'v1'
-      ? '/images/franchise/concept-v1-1.webp'
-      : '/images/franchise/concept-v2-2.webp';
+      ? mediaUrl('/images/franchise/concept-v1-1.webp')
+      : mediaUrl('/images/franchise/concept-v2-2.webp');
 
   const activeLightboxItem = lightboxIndex !== null ? CONCEPT_ITEMS[lightboxIndex] : null;
 

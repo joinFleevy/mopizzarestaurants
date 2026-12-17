@@ -2,6 +2,7 @@ import { createSign } from 'node:crypto';
 import { getServerEnv } from './env';
 import { LOYALTY_CONFIG } from './loyaltyConfig';
 import { getSiteUrl } from './siteConfig';
+import { mediaUrl } from '../utils/mediaUrl.js';
 import type { MoClubMember } from './supabaseAdmin';
 
 let cachedAccessToken: { token: string; expiresAt: number } | null = null;
@@ -77,7 +78,7 @@ function buildLoyaltyClass(classId: string) {
     },
     heroImage: {
       sourceUri: {
-        uri: `${getSiteUrl()}/images/wallet-hero.jpg`
+        uri: mediaUrl('/images/wallet-hero.jpg')
       },
       contentDescription: {
         defaultValue: { language: 'fr', value: 'MO CLUB — MO PIZZA' }

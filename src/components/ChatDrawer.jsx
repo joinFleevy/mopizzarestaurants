@@ -26,6 +26,7 @@ import { locales } from './locales.js';
 import { useCart } from './CartContext.jsx';
 import { trackEvent } from '../utils/analytics.js';
 import { getItemName, getItemDesc, formatPrice, formatPoints } from '../utils/menuLocale.js';
+import { mediaUrl } from '../utils/mediaUrl.js';
 
 const MAX_VOICE_SECONDS = 30;
 const MIN_VOICE_MS = 600;
@@ -669,7 +670,7 @@ export default function ChatDrawer({
         <div className="flex items-start gap-3">
           <div className="w-16 h-16 rounded-lg bg-[#F7F4EE] overflow-hidden shrink-0">
             <img
-              src={item.image || '/images/menu/margarita.webp'}
+              src={mediaUrl(item.image || '/images/menu/margarita.webp')}
               alt={itemName}
               width="64"
               height="64"

@@ -2,6 +2,7 @@
 import '../components/index.css';
 import { FranchisePage } from '../components/FranchisePage.jsx';
 import { getSiteUrl } from '../lib/siteConfig';
+import { mediaUrl } from '../utils/mediaUrl.js';
 
 const SITE_URL = getSiteUrl();
 const jsonLd = {
@@ -27,7 +28,7 @@ const jsonLd = {
       href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@700;800;900&family=Cairo:wght@400;600;700;900&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="preload" href="/images/franchise/concept-v1-1.webp" as="image" type="image/webp" fetchpriority="high" />
+    <link rel="preload" href={mediaUrl('/images/franchise/concept-v1-1.webp')} as="image" type="image/webp" fetchpriority="high" />
     <meta
       name="description"
       content="Devenir franchisé MO PIZZA — Découvrez le concept architectural officiel B.M Architects (2 variantes) et déposez votre dossier de candidature en ligne."
@@ -38,12 +39,12 @@ const jsonLd = {
     <meta property="og:url" content={`${SITE_URL}/franchise`} />
     <meta property="og:title" content="Devenir Franchisé MO PIZZA | Concept Architectural & Candidature" />
     <meta property="og:description" content="Ouvrez une agence officielle MO PIZZA dans votre wilaya. Découvrez les 2 variantes architecturales B.M Architects et déposez votre dossier." />
-    <meta property="og:image" content={`${SITE_URL}/images/franchise/concept-v1-1.webp`} />
+    <meta property="og:image" content={mediaUrl('/images/franchise/concept-v1-1.webp')} />
     <meta property="og:site_name" content="MO PIZZA" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Devenir Franchisé MO PIZZA | Concept Architectural & Candidature" />
     <meta name="twitter:description" content="Ouvrez une agence officielle MO PIZZA dans votre wilaya. Découvrez les 2 variantes architecturales B.M Architects et déposez votre dossier." />
-    <meta name="twitter:image" content={`${SITE_URL}/images/franchise/concept-v1-1.webp`} />
+    <meta name="twitter:image" content={mediaUrl('/images/franchise/concept-v1-1.webp')} />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <title>Franchise &amp; Concept | MO PIZZA — Morad Oudia</title>
   </head>

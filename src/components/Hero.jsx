@@ -3,6 +3,7 @@ import { ArrowRight, ArrowLeft, Play, X } from 'lucide-react';
 import { LangContext } from './App.jsx';
 import { locales } from './locales.js';
 import { trackEvent } from '../utils/analytics.js';
+import { mediaUrl } from '../utils/mediaUrl.js';
 
 const EMPTY_PIXEL =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -33,7 +34,7 @@ export const Hero = ({ onOpenOrder }) => {
       {/* Desktop Full-Bleed Studio Background Image + Directional Cream Mask */}
       <div className="hidden md:block absolute inset-0 pointer-events-none">
         <picture>
-          <source media="(min-width: 768px)" srcSet="/images/hero-editorial.webp" type="image/webp" />
+          <source media="(min-width: 768px)" srcSet={mediaUrl('/images/hero-editorial.webp')} type="image/webp" />
           <img
             src={EMPTY_PIXEL}
             alt="MO PIZZA — Wood-fired artisan pizza on custom parchment"
@@ -119,7 +120,7 @@ export const Hero = ({ onOpenOrder }) => {
         {/* Mobile Studio Food Image */}
         <div className="md:hidden relative mt-7 rounded-2xl overflow-hidden border border-[#171411]/10 bg-[#FBFAF7]">
           <picture>
-            <source media="(max-width: 767px)" srcSet="/images/hero-editorial-mobile.webp" type="image/webp" />
+            <source media="(max-width: 767px)" srcSet={mediaUrl('/images/hero-editorial-mobile.webp')} type="image/webp" />
             <img
               src={EMPTY_PIXEL}
               alt="MO PIZZA — Wood-fired artisan pizza"
@@ -190,8 +191,8 @@ export const Hero = ({ onOpenOrder }) => {
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
             <video
-              src="/vids/hero_optimized.mp4"
-              poster="/images/hero_poster.webp"
+              src={mediaUrl('/vids/hero_optimized.mp4')}
+              poster={mediaUrl('/images/hero_poster.webp')}
               controls
               autoPlay
               muted
