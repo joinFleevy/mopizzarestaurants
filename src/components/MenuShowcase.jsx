@@ -28,6 +28,7 @@ export const MenuShowcase = () => {
     sides: 0,
     drinksDesserts: 0
   });
+  const [swapMeta, setSwapMeta] = useState({});
 
   const groups = [
     { id: 'classics', label: t.categories?.classics || 'Pizzas Classiques', items: standardItems },
@@ -45,6 +46,13 @@ export const MenuShowcase = () => {
     setIndices((prev) => ({
       ...prev,
       [groupId]: (prev[groupId] + delta + total) % total
+    }));
+    setSwapMeta((prev) => ({
+      ...prev,
+      [groupId]: {
+        dir: delta > 0 ? 'next' : 'prev',
+        tick: (prev[groupId]?.tick || 0) + 1
+      }
     }));
     trackEvent('showcase_cycle', { category: groupId, direction: delta > 0 ? 'next' : 'prev' });
   };
@@ -91,12 +99,21 @@ export const MenuShowcase = () => {
             const qty = getItemQuantity(item.id);
             const itemName = getItemName(item, lang);
             const itemDesc = getItemDesc(item, lang);
+            const swap = swapMeta[group.id];
+            const swapTick = swap?.tick || 0;
+            const swapClass =
+              swapTick > 0
+                ? swap.dir === 'next'
+                  ? 'mo-menu-swap-next'
+                  : 'mo-menu-swap-prev'
+                : '';
+            const swapKey = swapTick > 0 ? `${item.id}-${swapTick}` : 'initial';
 
             return (
               <article
                 key={group.id}
                 data-showcase-card={group.id}
-                className="bg-white rounded-2xl border border-[#171411]/10 p-5 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_rgba(23,20,17,0.08)]"
+                className="bg-white rounded-2xl border border-[#171411]/10 p-5 flex flex-col justify-between transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_20px_40px_rgba(23,20,17,0.08)]"
               >
                 <div>
                   {/* Card Category Top Row */}
@@ -107,7 +124,7 @@ export const MenuShowcase = () => {
                     >
                       {group.label}
                     </h3>
-                    <span className="font-mono text-xs font-semibold text-[#625B51]" dir="ltr">
+                    <span className="font-mono text-xs font-semibold text-[#625B51] tabular-nums" dir="ltr">
                       {currentIdx + 1}/{group.items.length}
                     </span>
                   </div>
@@ -115,20 +132,22 @@ export const MenuShowcase = () => {
                   {/* Clean Framed Studio Photo */}
                   <div className="aspect-[4/3] w-full rounded-xl bg-[#F7F4EE] overflow-hidden mb-4">
                     <img
+                      key={`img-${swapKey}`}
                       src={mediaUrl(item.image)}
                       alt={itemName}
                       width="400"
                       height="300"
                       loading="lazy"
-                      className="w-full h-full object-cover"
+                      className={`w-full h-full object-cover ${swapClass}`}
                     />
                   </div>
 
                   {/* Item Name + Cycling Arrows */}
                   <div className="flex items-start justify-between gap-2 mb-2 min-h-[2.75rem]">
                     <h4
+                      key={`name-${swapKey}`}
                       data-showcase-item-name={group.id}
-                      className="font-bold text-[15px] uppercase tracking-tight text-[#171411] leading-snug line-clamp-2 pt-1"
+                      className={`font-bold text-[15px] uppercase tracking-tight text-[#171411] leading-snug line-clamp-2 pt-1 ${swapClass}`}
                     >
                       {itemName}
                     </h4>
@@ -138,7 +157,7 @@ export const MenuShowcase = () => {
                         data-showcase-prev={group.id}
                         onClick={() => stepItem(group.id, group.items.length, -1)}
                         aria-label={`${t.prevItem}: ${group.label}`}
-                        className="w-11 h-11 rounded-[4px] border border-[#171411]/15 bg-white hover:bg-[#F1EEE7] text-[#171411] flex items-center justify-center transition-colors cursor-pointer"
+                        className="w-11 h-11 rounded-[4px] border border-[#171411]/15 bg-white hover:bg-[#F1EEE7] text-[#171411] flex items-center justify-center transition-[transform,background-color] duration-150 ease-out active:scale-[0.96] cursor-pointer"
                       >
                         <PrevIcon className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -147,7 +166,7 @@ export const MenuShowcase = () => {
                         data-showcase-next={group.id}
                         onClick={() => stepItem(group.id, group.items.length, 1)}
                         aria-label={`${t.nextItem}: ${group.label}`}
-                        className="w-11 h-11 rounded-[4px] border border-[#171411]/15 bg-white hover:bg-[#F1EEE7] text-[#171411] flex items-center justify-center transition-colors cursor-pointer"
+                        className="w-11 h-11 rounded-[4px] border border-[#171411]/15 bg-white hover:bg-[#F1EEE7] text-[#171411] flex items-center justify-center transition-[transform,background-color] duration-150 ease-out active:scale-[0.96] cursor-pointer"
                       >
                         <NextIcon className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -155,7 +174,10 @@ export const MenuShowcase = () => {
                   </div>
 
                   {/* Description */}
-                  <p className="text-[15px] text-[#3C372F] leading-relaxed line-clamp-2 min-h-[3rem]">
+                  <p
+                    key={`desc-${swapKey}`}
+                    className={`text-[15px] text-[#3C372F] leading-relaxed line-clamp-2 min-h-[3rem] ${swapClass}`}
+                  >
                     {itemDesc}
                   </p>
                 </div>
@@ -163,7 +185,8 @@ export const MenuShowcase = () => {
                 {/* Bottom Price & Add Strip */}
                 <div className="mt-4 pt-4 border-t border-[#171411]/10 flex items-center justify-between gap-3">
                   <span
-                    className="font-mono text-base font-bold text-[#B8440A] tabular-nums"
+                    key={`price-${swapKey}`}
+                    className={`font-mono text-base font-bold text-[#B8440A] tabular-nums ${swapClass}`}
                     dir={isRtl ? 'rtl' : 'ltr'}
                   >
                     {formatPrice(item, lang)}
@@ -175,7 +198,7 @@ export const MenuShowcase = () => {
                         type="button"
                         onClick={() => updateQuantity(item.id, -1)}
                         aria-label={`Remove ${itemName}`}
-                        className="w-11 h-11 flex items-center justify-center text-[#171411] hover:bg-[#F1EEE7] transition-colors cursor-pointer"
+                        className="w-11 h-11 flex items-center justify-center text-[#171411] hover:bg-[#F1EEE7] transition-[transform,background-color] duration-150 ease-out active:scale-[0.96] cursor-pointer"
                       >
                         <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -186,7 +209,7 @@ export const MenuShowcase = () => {
                         type="button"
                         onClick={() => updateQuantity(item.id, 1)}
                         aria-label={`Add one more ${itemName}`}
-                        className="w-11 h-11 flex items-center justify-center text-[#171411] hover:bg-[#F1EEE7] transition-colors cursor-pointer"
+                        className="w-11 h-11 flex items-center justify-center text-[#171411] hover:bg-[#F1EEE7] transition-[transform,background-color] duration-150 ease-out active:scale-[0.96] cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -199,7 +222,7 @@ export const MenuShowcase = () => {
                         addToCart(item, 1);
                         trackEvent('showcase_add_to_cart', { item_id: item.id, category: group.id });
                       }}
-                      className="min-h-[44px] px-4 rounded-[4px] bg-[#171411] hover:bg-[#C4490B] text-white font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="min-h-[44px] px-4 rounded-[4px] bg-[#171411] hover:bg-[#C4490B] text-white font-sans text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-[transform,background-color] duration-150 ease-out active:scale-[0.96] cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>{t.add}</span>

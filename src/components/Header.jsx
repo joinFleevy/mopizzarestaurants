@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Menu, X, PhoneCall, ShoppingBag, ArrowRight, ArrowLeft } from 'lucide-react';
 import { locales } from './locales.js';
 import { useCart } from './CartContext.jsx';
@@ -14,6 +14,15 @@ export const Header = ({ lang, setLang, onOpenOrder }) => {
   const NavArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
 
   const navLinks = [
     { href: '#menu', label: navT.menu || 'Menu' },
@@ -167,38 +176,51 @@ export const Header = ({ lang, setLang, onOpenOrder }) => {
             data-mobile-nav-toggle="true"
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-nav-drawer"
             aria-label={mobileMenuOpen ? navT.closeMenu || 'Close menu' : navT.openMenu || 'Open menu'}
-            className="lg:hidden min-w-[44px] min-h-[44px] rounded-[4px] border border-[#171411]/15 bg-white hover:bg-[#F1EEE7] text-[#171411] flex items-center justify-center transition-colors cursor-pointer"
+            className="lg:hidden min-w-[44px] min-h-[44px] rounded-[4px] border border-[#171411]/15 bg-white hover:bg-[#F1EEE7] text-[#171411] flex items-center justify-center transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.96] cursor-pointer"
           >
-            {mobileMenuOpen ? (
-              <X className="w-5 h-5" aria-hidden="true" />
-            ) : (
-              <Menu className="w-5 h-5" aria-hidden="true" />
-            )}
+            <span className="relative w-5 h-5 flex items-center justify-center" aria-hidden="true">
+              <span className="mo-icon-swap" data-visible={String(!mobileMenuOpen)}>
+                <Menu className="w-5 h-5" />
+              </span>
+              <span className="mo-icon-swap" data-visible={String(mobileMenuOpen)}>
+                <X className="w-5 h-5" />
+              </span>
+            </span>
           </button>
         </div>
       </div>
 
-      {/* Mobile Dropdown Navigation Drawer */}
-      {mobileMenuOpen && (
-        <nav
-          data-mobile-nav-drawer="true"
-          aria-label="Mobile navigation"
-          className="lg:hidden bg-[#FBFAF7] border-t border-[#171411]/10 px-4 py-3 space-y-1 shadow-[0_16px_40px_rgba(23,20,17,0.12)]"
-        >
-          {navLinks.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              onClick={(e) => handleNavClick(e, item.href)}
-              className="min-h-[44px] px-3 rounded-[4px] flex items-center justify-between text-sm font-semibold uppercase tracking-[0.1em] text-[#171411] hover:bg-[#F1EEE7] transition-colors"
-            >
-              <span>{item.label}</span>
-              <NavArrowIcon className="w-4 h-4 text-[#B8440A]" aria-hidden="true" />
-            </a>
-          ))}
-        </nav>
-      )}
+      {/* Animated Mobile Dropdown Navigation Drawer */}
+      <div
+        id="mobile-nav-drawer"
+        className="lg:hidden mo-nav-collapse"
+        data-open={String(mobileMenuOpen)}
+        aria-hidden={!mobileMenuOpen}
+        inert={!mobileMenuOpen}
+      >
+        <div className="mo-nav-collapse-inner">
+          <nav
+            data-mobile-nav-drawer="true"
+            aria-label="Mobile navigation"
+            className="mo-nav-surface bg-[#FBFAF7] border-t border-[#171411]/10 px-4 py-3 space-y-1 shadow-[0_16px_40px_rgba(23,20,17,0.12)]"
+          >
+            {navLinks.map((item, idx) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={(e) => handleNavClick(e, item.href)}
+                style={{ '--nav-i': idx }}
+                className="mo-nav-link min-h-[44px] px-3 rounded-[4px] flex items-center justify-between text-sm font-semibold uppercase tracking-[0.1em] text-[#171411] hover:bg-[#F1EEE7]"
+              >
+                <span>{item.label}</span>
+                <NavArrowIcon className="w-4 h-4 text-[#B8440A]" aria-hidden="true" />
+              </a>
+            ))}
+          </nav>
+        </div>
+      </div>
     </header>
   );
 };
