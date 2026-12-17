@@ -106,6 +106,28 @@ export function mapTxRecord(row: PbClubTxRecord): MoClubTransaction {
 
 const VALID_BRANCHES = new Set(['oran', 'batna', 'kouba', 'sidiyahia', 'mostaganem']);
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const memberLocks = new Map<string, Promise<void>>();
+
+async function withMemberLock<T>(memberId: string, fn: () => Promise<T>): Promise<T> {
+  const key = String(memberId || '').trim();
+  const prev = memberLocks.get(key) || Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(() => current, () => current);
+  memberLocks.set(key, chained);
+
+  await prev.catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (memberLocks.get(key) === chained) {
+      memberLocks.delete(key);
+    }
+  }
+}
 
 export function parseStrictBranchId(branchId?: string | null): string | null {
   const cleaned = String(branchId || '').trim().toLowerCase();
@@ -332,73 +354,75 @@ export async function applyMemberTransaction(input: {
     }
   }
 
-  const member = await findMemberById(input.memberId);
-  if (!member) {
-    throw new DatabaseAdminError('MEMBER_NOT_FOUND', 'Member not found.', 404);
-  }
-
-  if (member.points_balance + input.pointsDelta < 0) {
-    throw new DatabaseAdminError(
-      'INSUFFICIENT_POINTS',
-      'Points balance is insufficient for this reward.',
-      400
-    );
-  }
-
-  const branchId = normalizeBranchId(input.branchId || member.preferred_branch);
-  const nextBalance = member.points_balance + input.pointsDelta;
-  const nextLifetime = member.lifetime_points + Math.max(input.pointsDelta, 0);
-  const nextVisits = member.visits_count + (input.txType === 'earn' ? 1 : 0);
-
-  const updatedMemberRaw = await pbUpdate<PbClubMemberRecord>('mo_club_members', member.id, {
-    points_balance: nextBalance,
-    lifetime_points: nextLifetime,
-    visits_count: nextVisits
-  });
-
-  let createdTxRaw: PbClubTxRecord;
-  try {
-    createdTxRaw = await pbCreate<PbClubTxRecord>('mo_club_transactions', {
-      member_id: member.id,
-      tx_type: input.txType,
-      points_delta: input.pointsDelta,
-      amount_dzd: input.amountDzd ?? 0,
-      branch_id: branchId,
-      note: input.note ?? '',
-      staff_id: input.staffId ?? '',
-      staff_name: input.staffName ? input.staffName.trim() : '',
-      order_id: input.orderId ?? '',
-      idempotency_key: cleanIdempotencyKey || ''
-    });
-  } catch (err) {
-    if (err instanceof DatabaseAdminError && err.code === 'UNIQUE_CONFLICT' && cleanIdempotencyKey) {
-      const dupTx = await pbFirstOrNull<PbClubTxRecord>(
-        'mo_club_transactions',
-        `idempotency_key='${pbEscape(cleanIdempotencyKey)}'`
-      );
-      if (dupTx) {
-        const currentMember = (await findMemberById(dupTx.member_id)) || mapMemberRecord(updatedMemberRaw);
-        return {
-          member: currentMember,
-          transaction: mapTxRecord(dupTx),
-          duplicate: true
-        };
-      }
+  return withMemberLock(input.memberId, async () => {
+    const member = await findMemberById(input.memberId);
+    if (!member) {
+      throw new DatabaseAdminError('MEMBER_NOT_FOUND', 'Member not found.', 404);
     }
-    throw err;
-  }
 
-  const finalResult = {
-    member: mapMemberRecord(updatedMemberRaw),
-    transaction: mapTxRecord(createdTxRaw),
-    duplicate: false
-  };
+    if (member.points_balance + input.pointsDelta < 0) {
+      throw new DatabaseAdminError(
+        'INSUFFICIENT_POINTS',
+        'Points balance is insufficient for this reward.',
+        400
+      );
+    }
 
-  if (cleanIdempotencyKey) {
-    setIdempotentResult(`tx:${cleanIdempotencyKey}`, finalResult);
-  }
+    const branchId = normalizeBranchId(input.branchId || member.preferred_branch);
+    const nextBalance = member.points_balance + input.pointsDelta;
+    const nextLifetime = member.lifetime_points + Math.max(input.pointsDelta, 0);
+    const nextVisits = member.visits_count + (input.txType === 'earn' ? 1 : 0);
 
-  return finalResult;
+    const updatedMemberRaw = await pbUpdate<PbClubMemberRecord>('mo_club_members', member.id, {
+      points_balance: nextBalance,
+      lifetime_points: nextLifetime,
+      visits_count: nextVisits
+    });
+
+    let createdTxRaw: PbClubTxRecord;
+    try {
+      createdTxRaw = await pbCreate<PbClubTxRecord>('mo_club_transactions', {
+        member_id: member.id,
+        tx_type: input.txType,
+        points_delta: input.pointsDelta,
+        amount_dzd: input.amountDzd ?? 0,
+        branch_id: branchId,
+        note: input.note ?? '',
+        staff_id: input.staffId ?? '',
+        staff_name: input.staffName ? input.staffName.trim() : '',
+        order_id: input.orderId ?? '',
+        idempotency_key: cleanIdempotencyKey || ''
+      });
+    } catch (err) {
+      if (err instanceof DatabaseAdminError && err.code === 'UNIQUE_CONFLICT' && cleanIdempotencyKey) {
+        const dupTx = await pbFirstOrNull<PbClubTxRecord>(
+          'mo_club_transactions',
+          `idempotency_key='${pbEscape(cleanIdempotencyKey)}'`
+        );
+        if (dupTx) {
+          const currentMember = (await findMemberById(dupTx.member_id)) || mapMemberRecord(updatedMemberRaw);
+          return {
+            member: currentMember,
+            transaction: mapTxRecord(dupTx),
+            duplicate: true
+          };
+        }
+      }
+      throw err;
+    }
+
+    const finalResult = {
+      member: mapMemberRecord(updatedMemberRaw),
+      transaction: mapTxRecord(createdTxRaw),
+      duplicate: false
+    };
+
+    if (cleanIdempotencyKey) {
+      setIdempotentResult(`tx:${cleanIdempotencyKey}`, finalResult);
+    }
+
+    return finalResult;
+  });
 }
 
 export async function updateMemberWalletObjectId(

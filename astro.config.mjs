@@ -10,7 +10,7 @@ const useVercel = process.env.VERCEL === '1';
 // https://astro.build/config
 export default defineConfig({
   output: 'static',
-  adapter: useVercel ? vercel() : node({ mode: 'standalone' }),
+  adapter: useVercel ? vercel() : node({ mode: 'middleware' }),
   vite: {
     plugins: [tailwindcss()]
   },

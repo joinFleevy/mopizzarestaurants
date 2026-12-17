@@ -194,9 +194,18 @@ export async function requireActiveStaffSession(request: Request): Promise<Staff
   };
 }
 
+function isHttpsRequest(request: Request): boolean {
+  if (request.url.startsWith('https://')) return true;
+  const forwardedProto = (request.headers.get('x-forwarded-proto') || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  return forwardedProto === 'https';
+}
+
 export function buildSessionCookie(session: Omit<StaffSession, 'exp'>, request: Request): string {
   const token = signSessionToken(session);
-  const isHttps = request.url.startsWith('https://');
+  const isHttps = isHttpsRequest(request);
   return [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'HttpOnly',
@@ -210,7 +219,7 @@ export function buildSessionCookie(session: Omit<StaffSession, 'exp'>, request: 
 }
 
 export function buildClearSessionCookie(request: Request): string {
-  const isHttps = request.url.startsWith('https://');
+  const isHttps = isHttpsRequest(request);
   return [
     `${SESSION_COOKIE_NAME}=`,
     'HttpOnly',

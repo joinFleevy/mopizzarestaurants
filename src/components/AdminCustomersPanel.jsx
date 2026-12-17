@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import branchesInfo from '../data/branches_info.json';
 import { LOYALTY_CONFIG } from '../lib/loyaltyConfig';
+import { adminLocales } from './adminLocales.js';
 
 const SEGMENT_OPTIONS = [
   { id: 'all', label: 'Tous' },
@@ -124,6 +125,7 @@ function formatTxType(txType) {
 
 export const AdminCustomersPanel = ({
   user,
+  lang = 'fr',
   branchFilter,
   onBranchFilterChange,
   refreshNonce,
@@ -131,6 +133,7 @@ export const AdminCustomersPanel = ({
   onSessionExpired,
   onCustomerDeleted
 }) => {
+  const custT = (adminLocales[lang] || adminLocales.fr).customers;
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [segment, setSegment] = useState('all');
@@ -539,7 +542,7 @@ export const AdminCustomersPanel = ({
                 : 'bg-white hover:bg-[#F1EEE7] text-[#3C372F] border border-[#171411]/12'
             }`}
           >
-            Toutes (5)
+            {custT.allBranches}
           </button>
           {branchesInfo.map((b) => (
             <button
@@ -566,7 +569,7 @@ export const AdminCustomersPanel = ({
       >
         <div className="p-4">
           <span className="block text-xs font-semibold uppercase tracking-wider text-[#625B51]">
-            Clients
+            {custT.kpi.total}
           </span>
           <span className="font-display font-black text-3xl text-[#B8440A] tabular-nums" dir="ltr">
             {summary.totalCustomers.toLocaleString('fr-FR')}
@@ -574,7 +577,7 @@ export const AdminCustomersPanel = ({
         </div>
         <div className="p-4">
           <span className="block text-xs font-semibold uppercase tracking-wider text-[#625B51]">
-            Membres MO CLUB
+            {custT.kpi.members}
           </span>
           <span className="font-display font-black text-3xl text-[#171411] tabular-nums" dir="ltr">
             {summary.clubMembersCount.toLocaleString('fr-FR')}
@@ -582,7 +585,7 @@ export const AdminCustomersPanel = ({
         </div>
         <div className="p-4">
           <span className="block text-xs font-semibold uppercase tracking-wider text-[#625B51]">
-            Pizza gratuite prête
+            {custT.kpi.rewardReady}
           </span>
           <span className="font-display font-black text-3xl text-emerald-700 tabular-nums" dir="ltr">
             {summary.rewardReadyCount.toLocaleString('fr-FR')}
@@ -590,7 +593,7 @@ export const AdminCustomersPanel = ({
         </div>
         <div className="p-4">
           <span className="block text-xs font-semibold uppercase tracking-wider text-[#625B51]">
-            CA Livraison
+            {custT.kpi.revenue}
           </span>
           <span className="font-display font-black text-3xl text-[#171411] tabular-nums" dir="ltr">
             {Number(summary.totalOrdersRevenueDzd || 0).toLocaleString('fr-FR')} DA
@@ -616,8 +619,8 @@ export const AdminCustomersPanel = ({
               data-customers-search="true"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Nom, téléphone ou code MO-..."
-              aria-label="Rechercher un client"
+              placeholder={custT.searchPlaceholder}
+              aria-label={custT.searchPlaceholder}
               className="w-full min-h-[44px] pl-10 pr-12 py-2 rounded-lg bg-[#FBFAF7] text-[#171411] placeholder:text-[#625B51] border border-[#171411]/16 font-sans text-base sm:text-[15px] font-medium focus:outline-hidden focus:ring-2 focus:ring-[#ED732D]"
             />
             {searchInput && (
@@ -644,7 +647,7 @@ export const AdminCustomersPanel = ({
           >
             {SORT_OPTIONS.map((opt) => (
               <option key={opt.id} value={opt.id}>
-                Trier : {opt.label}
+                {custT.sorts?.[opt.id] || opt.label}
               </option>
             ))}
           </select>
@@ -666,7 +669,7 @@ export const AdminCustomersPanel = ({
                     : 'bg-[#FBFAF7] hover:bg-[#F1EEE7] text-[#3C372F] border border-[#171411]/12'
                 }`}
               >
-                {seg.label}
+                {custT.segments?.[seg.id] || seg.label}
               </button>
             );
           })}

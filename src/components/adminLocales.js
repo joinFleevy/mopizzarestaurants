@@ -81,12 +81,39 @@ export const adminLocales = {
     scanner: {
       title: 'Caisse MO CLUB',
       subtitle: 'Scannez la carte QR du client ou saisissez son numéro / code MO-...',
+      activeBranch: 'Agence active',
       searchPlaceholder: 'Code MO-... ou 05/06/07...',
       searchBtn: 'Chercher',
       scanBtn: 'Scanner QR',
       stopScanBtn: 'Arrêter caméra',
       amountLabel: 'Montant commande (DA)',
-      addPointsBtn: 'Ajouter les points'
+      addPointsBtn: 'Ajouter les points',
+      redeemClassic: 'Offrir Pizza Classique',
+      redeemVip: 'Offrir Pizza VIP',
+      recentHistory: 'Dernières opérations'
+    },
+    customers: {
+      allBranches: 'Toutes (5)',
+      searchPlaceholder: 'Nom, téléphone (05XX...), code MO-... ou quartier',
+      segments: {
+        all: 'Tous',
+        club: 'MO CLUB',
+        non_club: 'Sans carte',
+        reward_ready: 'Éligibles'
+      },
+      sorts: {
+        recent: 'Activité récente',
+        spent: 'Total dépensé',
+        points: 'Points MO CLUB',
+        orders: 'Nb commandes'
+      },
+      kpi: {
+        total: 'Clients uniques',
+        members: 'Membres MO CLUB',
+        rewardReady: 'Prêts pour cadeau',
+        revenue: 'CA Livré'
+      },
+      empty: 'Aucun client ne correspond à cette recherche.'
     }
   },
   ar: {
@@ -170,12 +197,39 @@ export const adminLocales = {
     scanner: {
       title: 'صندوق MO CLUB',
       subtitle: 'امسح رمز QR الخاص بالزبون أو أدخل رقمه / رمز MO-...',
+      activeBranch: 'الفرع النشط',
       searchPlaceholder: 'رمز MO-... أو 05/06/07...',
       searchBtn: 'بحث',
       scanBtn: 'مسح QR',
       stopScanBtn: 'إيقاف الكاميرا',
       amountLabel: 'مبلغ الطلب (دج)',
-      addPointsBtn: 'إضافة النقاط'
+      addPointsBtn: 'إضافة النقاط',
+      redeemClassic: 'إهداء بيتزا كلاسيك',
+      redeemVip: 'إهداء بيتزا VIP',
+      recentHistory: 'آخر العمليات'
+    },
+    customers: {
+      allBranches: 'الكل (5)',
+      searchPlaceholder: 'الاسم، الهاتف (05XX...)، رمز MO-... أو الحي',
+      segments: {
+        all: 'الكل',
+        club: 'MO CLUB',
+        non_club: 'بدون بطاقة',
+        reward_ready: 'مؤهل للهدية'
+      },
+      sorts: {
+        recent: 'النشاط الأخير',
+        spent: 'إجمالي الإنفاق',
+        points: 'نقاط MO CLUB',
+        orders: 'عدد الطلبات'
+      },
+      kpi: {
+        total: 'إجمالي الزبائن',
+        members: 'أعضاء MO CLUB',
+        rewardReady: 'جاهز للهدية',
+        revenue: 'إجمالي التوصيل'
+      },
+      empty: 'لا يوجد زبائن مطابقون لهذا البحث.'
     }
   }
 };

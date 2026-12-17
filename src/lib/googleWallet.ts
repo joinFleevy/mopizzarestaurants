@@ -1,9 +1,8 @@
 import { createSign } from 'node:crypto';
 import { getServerEnv } from './env';
 import { LOYALTY_CONFIG } from './loyaltyConfig';
+import { getSiteUrl } from './siteConfig';
 import type { MoClubMember } from './supabaseAdmin';
-
-const PRODUCTION_SITE = 'https://mopizzarestaurants.vercel.app';
 
 let cachedAccessToken: { token: string; expiresAt: number } | null = null;
 
@@ -70,7 +69,7 @@ function buildLoyaltyClass(classId: string) {
     },
     programLogo: {
       sourceUri: {
-        uri: `${PRODUCTION_SITE}/favicon-192x192.png`
+        uri: `${getSiteUrl()}/favicon-192x192.png`
       },
       contentDescription: {
         defaultValue: { language: 'fr', value: 'MO PIZZA Logo' }
@@ -78,7 +77,7 @@ function buildLoyaltyClass(classId: string) {
     },
     heroImage: {
       sourceUri: {
-        uri: `${PRODUCTION_SITE}/images/wallet-hero.jpg`
+        uri: `${getSiteUrl()}/images/wallet-hero.jpg`
       },
       contentDescription: {
         defaultValue: { language: 'fr', value: 'MO CLUB — MO PIZZA' }

@@ -1,7 +1,60 @@
 import type { APIRoute } from 'astro';
 import { DatabaseAdminError } from '../../../lib/pocketbaseAdmin';
-import { createFranchiseApplication } from '../../../lib/franchiseAdmin';
+import { createFranchiseApplication, type FranchiseApplicationRecord } from '../../../lib/franchiseAdmin';
 import { checkMemoryRateLimit, getClientIp } from '../../../lib/rateLimit';
+import { getServerEnv } from '../../../lib/env';
+
+async function notifyFranchiseSubmission(app: FranchiseApplicationRecord): Promise<void> {
+  const webhookUrl = getServerEnv('FRANCHISE_WEBHOOK_URL').trim();
+  const tgToken = getServerEnv('TELEGRAM_BOT_TOKEN').trim();
+  const tgChatId = getServerEnv('TELEGRAM_CHAT_ID').trim();
+
+  const tasks: Promise<unknown>[] = [];
+
+  if (webhookUrl) {
+    tasks.push(
+      fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'franchise_application_created',
+          applicationCode: app.application_code,
+          name: `${app.civility} ${app.first_name} ${app.last_name}`,
+          city: app.city,
+          phone: app.phone_e164,
+          email: app.email,
+          localStatus: app.local_status,
+          surfaceArea: app.surface_area,
+          investmentDzd: app.investment_dzd
+        }),
+        signal: AbortSignal.timeout(4000)
+      }).catch(() => {})
+    );
+  }
+
+  if (tgToken && tgChatId) {
+    const text = [
+      `🍕 Nouvelle candidature Franchise MO PIZZA (${app.application_code})`,
+      `• Candidat : ${app.civility} ${app.first_name} ${app.last_name}`,
+      `• Ville : ${app.city}`,
+      `• Tél : ${app.phone_e164}`,
+      `• Local : ${app.local_status}${app.surface_area ? ` (${app.surface_area})` : ''}`
+    ].join('\n');
+
+    tasks.push(
+      fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: tgChatId, text }),
+        signal: AbortSignal.timeout(4000)
+      }).catch(() => {})
+    );
+  }
+
+  if (tasks.length > 0) {
+    await Promise.allSettled(tasks);
+  }
+}
 
 export const prerender = false;
 
@@ -76,6 +129,8 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       localPhoto,
       clientIp
     });
+
+    notifyFranchiseSubmission(created).catch(() => {});
 
     return new Response(
       JSON.stringify({

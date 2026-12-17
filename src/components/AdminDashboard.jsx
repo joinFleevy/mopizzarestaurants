@@ -1557,6 +1557,7 @@ export const AdminDashboard = () => {
           {activeTab === 'customers' && (
             <AdminCustomersPanel
               user={user}
+              lang={adminLang}
               branchFilter={branchFilter}
               onBranchFilterChange={handleBranchFilterChange}
               refreshNonce={customersRefreshNonce}

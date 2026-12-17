@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomBytes, scryptSync } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -41,55 +42,19 @@ const AUTODATE_FIELDS = [
   { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true }
 ];
 
-const SEEDED_STAFF = [
-  {
-    username: 'admin',
-    display_name: 'Super-Admin HQ',
-    role: 'super_admin',
-    branch_id: '',
-    password_hash: 'scrypt$c7b01418e0748e372efe3ada2ed80ce4$75792eeeaf9417a350a32bd76a79fb60c7f7f4d9fda2342f560d2f4b26f3049a',
-    is_active: true
-  },
-  {
-    username: 'oran',
-    display_name: 'Oran (Akid Lotfi)',
-    role: 'branch',
-    branch_id: 'oran',
-    password_hash: 'scrypt$68cad1cbb8dbc64c5acb09bf75d1f7a4$486934bf611ae97a4f302614f47674642fb057e98a2f54d419e876460c4f024d',
-    is_active: true
-  },
-  {
-    username: 'kouba',
-    display_name: 'Alger (Kouba)',
-    role: 'branch',
-    branch_id: 'kouba',
-    password_hash: 'scrypt$1200c81420ab1459a1a94f67823ef203$add226277b0363fde025a8d3064d7fc49b1a9d72bc88575cb6f4c6743ca8df39',
-    is_active: true
-  },
-  {
-    username: 'sidiyahia',
-    display_name: 'Alger (Sidi Yahia)',
-    role: 'branch',
-    branch_id: 'sidiyahia',
-    password_hash: 'scrypt$b39ce3a6e47669ee5db9d959312bfeeb$9fac07a6d5c7814937e9aac7a6774e5eb827cd4eb61edf099b734bd6f22b208b',
-    is_active: true
-  },
-  {
-    username: 'batna',
-    display_name: 'Batna (Centre)',
-    role: 'branch',
-    branch_id: 'batna',
-    password_hash: 'scrypt$b1a5184fe755e8e6cffd1268b234b349$49cce6c1a7b93eff6bbce94270e193ae47dc774d3098a424d452f9695597e744',
-    is_active: true
-  },
-  {
-    username: 'mostaganem',
-    display_name: 'Mostaganem (Salamandre)',
-    role: 'branch',
-    branch_id: 'mostaganem',
-    password_hash: 'scrypt$4b9fb07ebb27a15ba83c11c960c8084b$f5c7d6d0eb4201b51c52d2440336bcf9a778e0f1d15db2c38772b835c52a9932',
-    is_active: true
-  }
+function hashScrypt(plain) {
+  const salt = randomBytes(16).toString('hex');
+  const key = scryptSync(plain, salt, 32).toString('hex');
+  return `scrypt$${salt}$${key}`;
+}
+
+const SEEDED_STAFF_META = [
+  { username: 'admin', display_name: 'Super-Admin HQ', role: 'super_admin', branch_id: '', is_active: true },
+  { username: 'oran', display_name: 'Oran (Akid Lotfi)', role: 'branch', branch_id: 'oran', is_active: true },
+  { username: 'kouba', display_name: 'Alger (Kouba)', role: 'branch', branch_id: 'kouba', is_active: true },
+  { username: 'sidiyahia', display_name: 'Alger (Sidi Yahia)', role: 'branch', branch_id: 'sidiyahia', is_active: true },
+  { username: 'batna', display_name: 'Batna (Centre)', role: 'branch', branch_id: 'batna', is_active: true },
+  { username: 'mostaganem', display_name: 'Mostaganem (Salamandre)', role: 'branch', branch_id: 'mostaganem', is_active: true }
 ];
 
 async function pbFetch(apiPath, token, init = {}) {
@@ -340,16 +305,20 @@ async function main() {
   const existingStaffRes = await pbFetch('/api/collections/mo_staff_users/records?perPage=50', token);
   const existingUsernames = new Set((existingStaffRes.items || []).map((u) => u.username));
 
-  for (const staff of SEEDED_STAFF) {
+  for (const staff of SEEDED_STAFF_META) {
     if (existingUsernames.has(staff.username)) {
       console.log(`[ok] staff user @${staff.username} exists`);
       continue;
     }
+    const initPassword = process.env.STAFF_INIT_PASSWORD || randomBytes(12).toString('base64url');
     await pbFetch('/api/collections/mo_staff_users/records', token, {
       method: 'POST',
-      body: JSON.stringify(staff)
+      body: JSON.stringify({
+        ...staff,
+        password_hash: hashScrypt(initPassword)
+      })
     });
-    console.log(`[seeded] staff user @${staff.username}`);
+    console.log(`[seeded] staff user @${staff.username} (password: ${initPassword})`);
   }
 
   console.log('PocketBase setup complete.');

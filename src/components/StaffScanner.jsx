@@ -409,7 +409,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null, lang 
                   htmlFor="staff-branch-active"
                   className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F] mb-1.5"
                 >
-                  Agence active
+                  {scannerT.activeBranch}
                 </label>
                 <select
                   id="staff-branch-active"
@@ -564,7 +564,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null, lang 
                   htmlFor="staff-amount-dzd"
                   className="block text-xs font-semibold uppercase tracking-wider text-[#3C372F]"
                 >
-                  Montant de l'addition (1 DA = 1 Point · max {LOYALTY_CONFIG.maxEarnDzd.toLocaleString('fr-FR')} DA)
+                  {scannerT.amountLabel} (1 DA = 1 PT · max {LOYALTY_CONFIG.maxEarnDzd.toLocaleString('fr-FR')} DA)
                 </label>
 
                 <div className="flex flex-wrap gap-2">
@@ -615,7 +615,7 @@ export const StaffScanner = ({ sessionMode = false, lockedBranchId = null, lang 
                     className="flex-1 min-h-[52px] px-4 py-3 rounded-[4px] bg-[#C4490B] hover:bg-[#A83D08] disabled:opacity-50 text-white font-sans font-bold text-sm uppercase tracking-[0.08em] flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
                     <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Créditer +{parsedAmount.toLocaleString('fr-FR')} pts</span>
+                    <span>{scannerT.addPointsBtn} (+{parsedAmount.toLocaleString('fr-FR')} pts)</span>
                   </button>
                 </div>
 
